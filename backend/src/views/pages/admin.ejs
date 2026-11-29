@@ -1,0 +1,57 @@
+<%- include('../partials/header', { title, currentPage: 'admin' }) %>
+<section class="page-heading admin-heading">
+  <div>
+    <p class="eyebrow">ADMINISTRAÇÃO</p>
+    <h1>Painel do staff</h1>
+    <p class="muted">Respostas enviadas pelos jogadores.</p>
+  </div>
+</section>
+
+<% if (deleted) { %>
+  <div class="alert success" role="status">Resposta excluída da listagem. O registro foi preservado no banco de dados.</div>
+<% } %>
+
+<section class="table-card">
+  <div class="table-card-heading">
+    <div>
+      <h2>Respostas do formulário</h2>
+      <p>Selecione uma resposta para consultar os dados enviados.</p>
+    </div>
+  </div>
+  <% if (!responses.length) { %>
+    <div class="empty-state compact">
+      <h3>Nenhuma resposta encontrada</h3>
+      <p>Quando um jogador enviar o formulário, o registro aparecerá aqui.</p>
+    </div>
+  <% } else { %>
+    <div class="table-scroll">
+      <table class="responses-table">
+        <thead>
+          <tr>
+            <th>Jogador</th>
+            <th>Data da resposta</th>
+            <th class="actions-column">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% responses.forEach((response) => { %>
+            <tr>
+              <td class="athlete-cell"><%= response.athlete_name %></td>
+              <td><%= formatDate(response.submitted_at) %></td>
+              <td>
+                <div class="row-actions">
+                  <a class="table-action view-action" href="/admin/responses/<%= response.id %>">Visualizar</a>
+                  <a class="table-action export-action" href="/api/fhir/export/<%= response.id %>">Exportar FHIR</a>
+                  <form action="/admin/responses/<%= response.id %>/delete" method="POST" onsubmit="return confirm('Deseja excluir esta resposta da listagem? O registro será mantido no banco de dados.');">
+                    <button class="table-action delete-action" type="submit">Excluir</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

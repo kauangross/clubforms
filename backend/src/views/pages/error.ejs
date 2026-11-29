@@ -1,0 +1,8 @@
+<%- include('../partials/header', { title, currentPage: '' }) %>
+<section class="empty-state error-page">
+  <span class="error-code">500</span>
+  <h1>Não foi possível concluir a operação</h1>
+  <p><%= message %></p>
+  <a href="/" class="primary-button">Voltar ao início</a>
+</section>
+<%- include('../partials/footer') %>

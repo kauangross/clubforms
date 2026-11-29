@@ -1,0 +1,60 @@
+<%- include('../partials/header', { title, currentPage: 'admin' }) %>
+<div class="breadcrumbs"><a href="/admin">Painel do staff</a><span>/</span><span>Resposta</span></div>
+<section class="page-heading detail-heading">
+  <div>
+    <p class="eyebrow">CONSULTA DE RESPOSTA</p>
+    <h1><%= response.athlete_name %></h1>
+    <p class="muted">Enviada em <strong><%= formatDate(response.submitted_at) %></strong></p>
+  </div>
+  <a class="secondary-button" href="/api/fhir/export/<%= response.id %>">Exportar FHIR R4</a>
+</section>
+
+<section class="detail-card">
+  <div class="detail-card-heading">
+    <div>
+      <h2>Respostas do questionário</h2>
+      <p>Visualização somente leitura dos dados enviados pelo jogador.</p>
+    </div>
+    <span class="readonly-tag">Somente leitura</span>
+  </div>
+  <div class="detail-list">
+    <% answerRows.forEach((row, index) => { %>
+      <article class="detail-row">
+        <span class="detail-index"><%= String(index + 1).padStart(2, '0') %></span>
+        <div class="detail-question">
+          <h3><%= row.question %></h3>
+          <p><%= row.value %><%= row.suffix ? ` ${row.suffix}` : '' %></p>
+        </div>
+      </article>
+    <% }) %>
+  </div>
+</section>
+
+<section class="detail-card pain-detail-card">
+  <div class="detail-card-heading">
+    <div>
+      <h2>Dor localizada</h2>
+      <p>Regiões e graus informados no envio.</p>
+    </div>
+  </div>
+  <% if (painRows.length === 1 && painRows[0].noPain) { %>
+    <div class="no-pain-result">0 – Sem dor</div>
+  <% } else { %>
+    <div class="pain-result-list">
+      <% painRows.forEach((pain) => { %>
+        <div class="pain-result-row">
+          <div>
+            <strong><%= pain.name %></strong>
+            <% if (pain.description) { %><p><%= pain.description %></p><% } %>
+          </div>
+          <span class="pain-score"><%= pain.intensity %><small> / 10</small></span>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<div class="detail-footer-actions">
+  <a href="/admin" class="secondary-button">← Voltar ao painel</a>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,140 @@
+<%- include('../partials/header', { title, currentPage: 'form' }) %>
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">QUESTIONÁRIO PRÉ-TREINO</p>
+    <h1>Como você está hoje?</h1>
+    <p class="muted">Responda às perguntas considerando como você está se sentindo neste momento.</p>
+  </div>
+  <div class="date-card">
+    <span class="date-label">Data de preenchimento</span>
+    <strong id="today-date">Registrada no envio</strong>
+    <small>O horário oficial será registrado pelo sistema.</small>
+  </div>
+</section>
+
+<% if (submitted) { %>
+  <div class="alert success" role="status">Resposta enviada e armazenada com sucesso. Obrigado!</div>
+<% } %>
+<% if (errorMessages && errorMessages.length) { %>
+  <div class="alert error" role="alert">
+    <% if (errorMessages.length === 1) { %>
+      <%= errorMessages[0] %>
+    <% } else { %>
+      <strong>Corrija os itens abaixo para enviar. Suas respostas foram mantidas.</strong>
+      <ul class="error-list">
+        <% errorMessages.forEach((message) => { %><li><%= message %></li><% }) %>
+      </ul>
+    <% } %>
+  </div>
+<% } %>
+
+<% if (!athletes.length) { %>
+  <div class="empty-state">
+    <h2>Nenhum jogador cadastrado</h2>
+    <p>Adicione os atletas na tabela <code>atleta</code> do PostgreSQL para habilitar o formulário.</p>
+  </div>
+<% } else { %>
+<form class="form-card" action="/responses" method="POST" id="wellness-form">
+  <section class="form-section">
+    <div class="section-heading">
+      <span class="section-number">01</span>
+      <div>
+        <h2>Identificação</h2>
+        <p>Selecione seu nome para identificar este envio.</p>
+      </div>
+    </div>
+    <label class="field-label" for="athleteId">Nome do jogador <span class="required">*</span></label>
+    <select id="athleteId" name="athleteId" class="select-control" required>
+      <option value="">Selecione seu nome</option>
+      <% athletes.forEach((athlete) => { %>
+        <option value="<%= athlete.id %>"<%= values.athleteId === athlete.id ? ' selected' : '' %>><%= athlete.nome %></option>
+      <% }) %>
+    </select>
+  </section>
+
+  <section class="form-section">
+    <div class="section-heading">
+      <span class="section-number">02</span>
+      <div>
+        <h2>Bem-estar</h2>
+        <p>Informe sua percepção para cada indicador.</p>
+      </div>
+    </div>
+    <div class="question-grid">
+      <% questions.forEach((question) => { %>
+        <% const previousAnswer = values.answers[question.code] || ''; %>
+        <div class="question-card">
+          <label class="field-label" for="<%= question.code %>"><%= question.text %> <span class="required">*</span></label>
+          <% if (question.type === 'decimal') { %>
+            <input
+              id="<%= question.code %>"
+              value="<%= previousAnswer %>"
+              name="<%= question.code %>"
+              class="text-control"
+              type="number"
+              min="<%= question.min %>"
+              max="<%= question.max %>"
+              step="<%= question.step %>"
+              placeholder="Ex.: 5,5"
+              required
+            >
+          <% } else { %>
+            <select id="<%= question.code %>" name="<%= question.code %>" class="select-control" required>
+              <option value="">Selecione</option>
+              <% for (let value = question.min; value <= question.max; value += 1) { %>
+                <option value="<%= value %>"<%= previousAnswer === String(value) ? ' selected' : '' %>><%= value %></option>
+              <% } %>
+            </select>
+          <% } %>
+          <small class="field-help"><%= question.scaleLabel %></small>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <div class="section-heading">
+      <span class="section-number">03</span>
+      <div>
+        <h2>Dor localizada</h2>
+        <p>Selecione todas as regiões em que sente dor. A opção “0 – Sem dor” é exclusiva.</p>
+      </div>
+    </div>
+    <div class="pain-options">
+      <label class="pain-option no-pain-option">
+        <input type="checkbox" name="painRegions" value="NONE" id="pain-none"<%= values.painRegions.includes('NONE') ? ' checked' : '' %>>
+        <span><strong>0 – Sem dor</strong><small>Selecione somente esta opção se não sente dor.</small></span>
+      </label>
+      <% painRegions.forEach((region) => { %>
+        <label class="pain-option">
+          <input type="checkbox" name="painRegions" value="<%= region.code %>" class="pain-region-checkbox" data-region-code="<%= region.code %>" data-region-name="<%= region.name %>" data-initial-intensity="<%= values.painIntensities[region.code] || '' %>"<%= values.painRegions.includes(region.code) ? ' checked' : '' %>>
+          <span><%= region.name %></span>
+        </label>
+      <% }) %>
+      <label class="pain-option">
+        <input type="checkbox" name="painRegions" value="OTHER" id="pain-other" data-initial-intensity="<%= values.painIntensities.OTHER || '' %>"<%= values.painRegions.includes('OTHER') ? ' checked' : '' %>>
+        <span>Outro</span>
+      </label>
+    </div>
+
+    <div id="pain-detail-panel" class="pain-detail-panel" hidden>
+      <div class="pain-detail-heading">
+        <h3>Grau da dor por região</h3>
+        <p>Informe um grau de 1 a 10 para cada região selecionada.</p>
+      </div>
+      <div id="pain-intensity-fields" class="pain-intensity-fields"></div>
+      <div id="other-description-field" class="other-description-field" hidden>
+        <label class="field-label" for="otherPainDescription">Descreva a outra região <span class="required">*</span></label>
+        <input id="otherPainDescription" name="otherPainDescription" class="text-control" type="text" maxlength="120" placeholder="Informe a região corporal" value="<%= values.otherPainDescription %>">
+      </div>
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <p><span class="required">*</span> Campos obrigatórios</p>
+    <button type="submit" class="primary-button">Enviar respostas <span aria-hidden="true">→</span></button>
+  </div>
+</form>
+<% } %>
+<script src="/js/form.js" defer></script>
+<%- include('../partials/footer') %>

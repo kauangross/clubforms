@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#142d4e">
+  <title><%= title %> | ClubForms</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="ClubForms - página inicial">
+      <span class="brand-mark">C</span>
+      <span>ClubForms</span>
+    </a>
+    <nav class="main-nav" aria-label="Navegação principal">
+      <a href="/" class="nav-link <%= currentPage === 'form' ? 'active' : '' %>">Formulário</a>
+      <a href="/admin" class="nav-link <%= currentPage === 'admin' ? 'active' : '' %>">Painel do staff</a>
+    </nav>
+  </header>
+  <main class="container">
