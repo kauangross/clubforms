@@ -36,11 +36,12 @@
         <tbody>
           <% responses.forEach((response) => { %>
             <tr>
-              <td class="athlete-cell"><%= response.athlete_name %></td>
+              <td class="athlete-cell"><a href="/admin/atletas/<%= response.atleta_id %>" title="Ver histórico do atleta"><%= response.athlete_name %></a></td>
               <td><%= formatDate(response.submitted_at) %></td>
               <td>
                 <div class="row-actions">
                   <a class="table-action view-action" href="/admin/responses/<%= response.id %>">Visualizar</a>
+                  <a class="table-action history-action" href="/admin/atletas/<%= response.atleta_id %>">Histórico</a>
                   <a class="table-action export-action" href="/api/fhir/export/<%= response.id %>">Exportar FHIR</a>
                   <form action="/admin/responses/<%= response.id %>/delete" method="POST" onsubmit="return confirm('Deseja excluir esta resposta da listagem? O registro será mantido no banco de dados.');">
                     <button class="table-action delete-action" type="submit">Excluir</button>

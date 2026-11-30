@@ -19,4 +19,9 @@ async function findActiveAthletes() {
   return result.rows.sort(compareAthletes);
 }
 
-module.exports = { findActiveAthletes, compareAthletes };
+async function findAthleteById(id) {
+  const result = await db.query('SELECT id, nome, ativo FROM atleta WHERE id = $1', [id]);
+  return result.rows[0] || null;
+}
+
+module.exports = { findActiveAthletes, findAthleteById, compareAthletes };

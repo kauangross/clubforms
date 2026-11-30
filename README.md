@@ -1,6 +1,6 @@
 # ClubForms — base do MVP
 
-Primeira base executável do ClubForms: formulário de bem-estar do atleta, armazenamento no PostgreSQL, painel do staff, consulta somente leitura, exclusão lógica e exportação individual em FHIR R4.
+Primeira base executável do ClubForms: formulário de bem-estar do atleta, armazenamento no PostgreSQL, painel do staff, consulta somente leitura, exclusão lógica, exportação individual em FHIR R4 e histórico do atleta com gráficos e alertas de dor (Python + Pandas).
 
 > **Importante:** esta versão é uma base de desenvolvimento. Não há autenticação nem autorização no painel. Use somente dados fictícios e ambiente local isolado. Não coloque dados reais de saúde nesta versão.
 
@@ -12,11 +12,13 @@ Primeira base executável do ClubForms: formulário de bem-estar do atleta, arma
 - PostgreSQL 17
 - `pg` para acesso ao banco
 - Exportação JSON FHIR R4 construída a partir dos dados persistidos
+- Python 3.9 ou superior com Pandas e psycopg, para os alertas de dor (`analytics/`)
 
 ## 2. Requisitos locais
 
 - **Node.js 22 ou superior** (confira com `node -v`). No macOS: `brew install node@22` ou o instalador de nodejs.org.
 - **npm** (vem com o Node.js).
+- **Python 3.9 ou superior**, para os alertas de dor do histórico do atleta (confira com `python3 --version`). No macOS: `brew install python` ou o instalador de python.org.
 - **Docker Desktop** instalado e **aberto**. O banco PostgreSQL roda dentro dele; não é preciso instalar o PostgreSQL na máquina.
 
 ## 3. Como rodar
@@ -41,7 +43,7 @@ cp .env.example .env              # cria a configuração local
 npm ci                            # instala as dependências exatas do package-lock.json
 docker compose up -d --wait db    # baixa a imagem e sobe o banco (espera ficar pronto)
 npm run db:migrate                # cria as tabelas
-npm run db:seed:demo              # catálogo de regiões + 3 atletas fictícios
+npm run db:seed:demo              # catálogo de regiões + 5 atletas fictícios
 npm run dev                       # inicia a aplicação
 ```
 
@@ -126,13 +128,14 @@ Há dois comandos de carga inicial:
 | Comando | O que carrega | Quando usar |
 |---|---|---|
 | `npm run db:seed` | Somente o catálogo de regiões corporais (obrigatório) | Qualquer ambiente, inclusive com atletas reais |
-| `npm run db:seed:demo` | Catálogo + três atletas fictícios | Desenvolvimento e demonstração |
+| `npm run db:seed:demo` | Catálogo + cinco atletas fictícios | Desenvolvimento e demonstração |
+| `npm run db:seed:history` | Catálogo, atletas fictícios e 4 semanas de respostas fictícias | Demonstração do histórico do atleta (seção 8.3) |
 
 Ao iniciar, o servidor confere se as tabelas existem e se o catálogo de regiões está completo. Se faltar algo, ele não sobe e indica o comando a executar (`npm run db:migrate` ou `npm run db:seed`).
 
 Os scripts de banco usam a mesma conexão da aplicação, inclusive `DB_SSL=true` para bancos que exigem SSL.
 
-O seed de demonstração inclui três nomes fictícios (`Atleta Demonstração 01`, etc.) para permitir testar o formulário. Eles não representam atletas reais. Para cadastrar atletas manualmente, abra o terminal SQL (`docker compose exec db psql -U clubforms -d clubforms`) e execute:
+O seed de demonstração inclui cinco nomes fictícios (`Atleta Demonstração 01`, etc.) para permitir testar o formulário. Eles não representam atletas reais. Para cadastrar atletas manualmente, abra o terminal SQL (`docker compose exec db psql -U clubforms -d clubforms`) e execute:
 
 ```sql
 INSERT INTO atleta (nome) VALUES
@@ -153,6 +156,7 @@ No formulário, os atletas aparecem em ordem alfabética. Como o jogador se iden
 5. **Exclusão lógica (`POST /admin/responses/:id/delete`)**: preenche `deleted_at`; os dados e itens relacionados permanecem no banco.
 6. **FHIR (`GET /api/fhir/export/:id`)**: baixa um Bundle individual. Respostas excluídas não podem ser exportadas por esta rota.
 7. **Questionnaire FHIR (`GET /api/fhir/questionnaire`)**: disponibiliza a definição do questionário.
+8. **Histórico do atleta (`GET /admin/atletas/:id`)**: gráficos das respostas das últimas 4 semanas e alertas de dor (seção 8).
 
 Não existe rota de edição de resposta.
 
@@ -310,18 +314,86 @@ A exclusão atualiza `resposta_questionario.deleted_at`. A listagem, o detalhe e
 O endpoint gera JSON FHIR R4 em um `Bundle` do tipo `collection`, incluindo:
 
 - `Patient` com identificador pseudonimizado derivado do UUID do atleta (o nome do atleta não é incluído no recurso Patient exportado);
-- `Questionnaire` com as perguntas, escalas e opções;
-- `QuestionnaireResponse` com as respostas do envio;
-- `Observation` para recuperação, sono, qualidade do sono, estresse, fadiga, hidratação e cada região dolorosa;
-- `CodeSystem` locais para perguntas, indicadores e regiões corporais.
+- `Questionnaire` com as perguntas e opções, as escalas de cada pergunta (extensões `minValue`/`maxValue`) e as regras da dor (`enableWhen`: grau obrigatório fora de “Sem dor”, descrição obrigatória só em “Outro”);
+- `QuestionnaireResponse` com as respostas do envio, tendo o atleta como `author` e `source` (autorrelato);
+- `Observation` para recuperação, sono, qualidade do sono, estresse, fadiga, hidratação e cada região dolorosa, todas com `valueQuantity` em UCUM (`h` ou `{score}`) e o atleta como `performer`. “Sem dor” gera grau 0 sem `bodySite`;
+- `CodeSystem` locais para indicadores e regiões corporais. O código de cada indicador é o mesmo na pergunta (`Questionnaire.item.code`) e na `Observation` gerada a partir dela, como na extração do SDC; a escala fica documentada em `concept.definition`.
 
-Para o grau da dor é usado o código LOINC `72514-3`, conforme o documento base. As regiões corporais usam códigos locais do clube; o mapeamento para SNOMED CT permanece pendente de validação semântica.
+Para o grau da dor é usado o código LOINC `72514-3` (no item `pain-intensity` e nas Observations de dor), conforme o documento base. As regiões corporais usam códigos locais do clube; o mapeamento para SNOMED CT permanece pendente de validação semântica.
 
 Os ids do `Bundle` e das `Observation` são determinísticos (UUID v5 derivado do id da resposta): exportar a mesma resposta mais de uma vez gera os mesmos ids, e só o `Bundle.timestamp` muda. O id de cada `CodeSystem` é o final da sua URL canônica, de modo que o `fullUrl` termina em `/CodeSystem/<id>`.
 
 Esta aplicação implementa uma **camada de exportação**; não é um servidor FHIR completo. A estrutura gerada ainda precisa ser validada com o validador oficial HL7 FHIR R4 antes de ser apresentada como formalmente validada.
 
-## 8. Rotas
+## 8. Histórico do atleta e análise de dor (Python + Pandas)
+
+A página **Histórico do atleta** (`/admin/atletas/:id`) mostra as respostas das últimas 4 semanas de um jogador. Ela abre pelo nome do jogador ou pelo botão "Histórico" no Painel do staff, e pelo botão "Ver histórico do atleta" no detalhe de uma resposta. Ela tem:
+
+- **Alertas de dor** dos últimos 14 dias, calculados pela análise em Python (seção 8.2);
+- **Respostas ao longo do tempo**: um gráfico por pergunta, cada um na sua escala;
+- **Dor ao longo do tempo**: mapa de calor com o grau de cada região em cada dia respondido;
+- **Recuperação semanal**: média por semana, com destaque para a semana bem abaixo do normal do atleta.
+
+Os gráficos são montados pelo Node direto das respostas (`backend/src/services/athlete-history.service.js`) e desenhados em SVG, sem bibliotecas externas. Os alertas e as semanas em destaque vêm do componente de ciência de dados: ao abrir a página, o servidor executa `analytics/historico.py` (`backend/src/services/analytics.service.js`), que lê o banco com Pandas e devolve um JSON.
+
+### 8.1 Preparar o Python (uma vez)
+
+Na raiz do projeto:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # no Windows: .venv\Scripts\activate
+pip install -r analytics/requirements.txt
+```
+
+O ambiente virtual evita o erro `externally-managed-environment` do Python instalado pelo Homebrew. O servidor encontra o `.venv` sozinho, sem precisar ativá-lo; para usar outro Python, defina `PYTHON_BIN` no `.env`. Se o Python ou as dependências faltarem, a página abre normalmente, com os gráficos, e mostra um aviso no lugar dos alertas.
+
+### 8.2 Regras de dor
+
+As regras contam respostas (dias em que o atleta respondeu), não dias do calendário. Se o atleta respondeu mais de uma vez no mesmo dia, vale o último envio.
+
+| Regra | Dispara quando |
+|---|---|
+| Recorrência | a região aparece em 3 ou mais das últimas 7 respostas |
+| Persistência | a região aparece em 5 respostas seguidas |
+| Piora | o grau da região sobe em 3 respostas seguidas (ex.: 3 → 4 → 6) |
+| Intensidade | grau 7 ou mais em qualquer resposta |
+| Espalhamento | 2 ou mais regiões novas dentro de 3 respostas seguidas; nova é a região que não apareceu nos 14 dias anteriores |
+
+Um alerta aparece se a regra valeu em algum dia dos últimos 14 dias. "Sem dor" conta como resposta sem nenhuma região. "Outro" é texto livre e só entra na regra de intensidade. Os limites ficam em `Parametros`, no arquivo `analytics/sinais.py`.
+
+Na recuperação semanal, a semana fica em destaque quando a média fica 1,5 desvio abaixo do normal do atleta (média das respostas anteriores, com desvio mínimo de 1 ponto e pelo menos 5 respostas).
+
+Para conferir a análise de um atleta sem abrir a página: `python3 analytics/historico.py --atleta <id>` (com o `.venv` ativado).
+
+### 8.3 Demonstração
+
+`npm run db:seed:history` cria respostas das últimas 4 semanas (até ontem, sem domingos) para os atletas de demonstração, com um cenário para cada regra:
+
+| Atleta | Cenário | Alertas esperados |
+|---|---|---|
+| Atleta Demonstração 01 | Panturrilha direita em 5 respostas seguidas e piorando; recuperação em queda | Persistência, piora, recorrência e semana em destaque |
+| Atleta Demonstração 02 | Lombar que vai e volta; grau 8 no adutor esquerdo | Recorrência e intensidade |
+| Atleta Demonstração 03 | Duas regiões novas em respostas seguidas | Espalhamento |
+| Atleta Demonstração 04 | Dores leves e isoladas | Nenhum |
+| Atleta Demonstração 05 | Sem dor | Nenhum |
+
+Para mostrar o fluxo ao vivo, envie o formulário de hoje para "Atleta Demonstração 05" marcando uma região com grau 7 ou mais e abra o histórico dele: aparece um alerta de intensidade com a data de hoje.
+
+Rodar o comando de novo substitui só as respostas criadas por ele; as enviadas pelo formulário continuam no banco. O script não roda com `NODE_ENV=production`.
+
+### 8.4 Testes e limitações
+
+```bash
+npm run test:analytics     # regras em Python (unittest)
+npm test                   # inclui os testes da página de histórico
+```
+
+Os testes cobrem cada regra, inclusive os casos em que ela não deve disparar, a recuperação semanal, a montagem dos gráficos e a página com e sem Python. Eles mostram que a análise faz o que foi definido, mas não medem se os alertas acertam clinicamente, porque os dados do projeto são fictícios. Validar as regras com dados reais de atletas, ou com uma base pública como o PMData, fica como trabalho futuro.
+
+A página mostra dados de saúde (dados pessoais sensíveis pela LGPD) e, como o resto do painel, ainda não tem login.
+
+## 9. Rotas
 
 | Método | Rota | Finalidade |
 |---|---|---|
@@ -329,14 +401,21 @@ Esta aplicação implementa uma **camada de exportação**; não é um servidor 
 | POST | `/responses` | Validar e armazenar envio |
 | GET | `/admin` | Lista de respostas ativas |
 | GET | `/admin/responses/:id` | Detalhes somente leitura |
+| GET | `/admin/atletas/:id` | Histórico do atleta com gráficos e alertas |
 | POST | `/admin/responses/:id/delete` | Exclusão lógica |
 | GET | `/api/fhir/questionnaire` | Definição FHIR do questionário |
 | GET | `/api/fhir/export/:id` | Bundle FHIR R4 de uma resposta |
 
-## 9. Estrutura de pastas
+## 10. Estrutura de pastas
 
 ```text
 clubforms/
+├── analytics/                  # Análise de dor (Python + Pandas)
+│   ├── historico.py            # Chamado pelo servidor: devolve os alertas de um atleta em JSON
+│   ├── sinais.py               # As cinco regras de dor
+│   ├── recuperacao.py          # Recuperação semanal
+│   ├── dados.py                # Consultas ao PostgreSQL
+│   └── tests/                  # Testes da análise (unittest)
 ├── backend/
 │   └── src/
 │       ├── config/             # Banco, perguntas e catálogo de dor
@@ -351,33 +430,36 @@ clubforms/
 ├── database/
 │   ├── migrations/             # Estrutura do banco
 │   └── seeds/                  # Catálogo e atletas fictícios
-├── scripts/                    # Migração e seeds
+├── scripts/                    # Migração, seeds e histórico de demonstração
 ├── tests/                      # Testes automatizados iniciais
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
 ```
 
-## 10. Testes disponíveis
+## 11. Testes disponíveis
 
 ```bash
 npm test
 ```
 
-Os testes iniciais verificam regras da submissão (escalas, seleção exclusiva de “Sem dor”, intensidade por região e “Outro”) e a estrutura básica do Bundle exportado. Eles não substituem testes de integração com PostgreSQL nem a validação oficial FHIR.
+Os testes iniciais verificam regras da submissão (escalas, seleção exclusiva de “Sem dor”, intensidade por região e “Outro”) e a estrutura do Bundle exportado (códigos, escalas, regras da dor, autoria e estabilidade dos ids). Eles não substituem testes de integração com PostgreSQL nem a validação oficial FHIR.
+
+Os testes da análise de dor são em Python e rodam à parte, com `npm run test:analytics` (seção 8.4).
 
 `tests/submission.http.test.js` envia o formulário pelo parser real do Express (`application/x-www-form-urlencoded`), com a persistência substituída por um mock, e não precisa de banco. Ele cobre o envio com regiões de código numérico.
 
 O grau de cada região é enviado em um campo plano `painIntensity_<código>` (ex.: `painIntensity_7`, `painIntensity_A`, `painIntensity_OTHER`). Não use `painIntensities[<código>]`: com colchetes, o parser do Express transforma códigos numéricos em índices de array, e a intensidade se perde.
 
-## 11. Fora desta primeira base / próximos passos
+## 12. Fora desta primeira base / próximos passos
 
 - Autenticação e autorização por perfil; hoje o painel é público para quem alcançar a rota.
 - Cadastro administrativo dos atletas; por enquanto os atletas são inseridos via banco/seed.
 - Política formal de retenção e eliminação definitiva dos dados.
 - Validação do Bundle com o validador HL7 e testes de interoperabilidade.
 - Testes de integração end-to-end com PostgreSQL.
-- Exportação/ingestão de dados de colete GPS (IoT), pipeline Python/Pandas, métricas e alertas.
+- Ingestão de dados de colete GPS (IoT). A análise de dor usa apenas as respostas do formulário.
+- Validação das regras de dor com dados reais.
 - Layout mobile dedicado.
 - Logs de auditoria e proteção CSRF para operações de escrita.
 

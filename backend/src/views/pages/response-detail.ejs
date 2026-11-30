@@ -6,7 +6,10 @@
     <h1><%= response.athlete_name %></h1>
     <p class="muted">Enviada em <strong><%= formatDate(response.submitted_at) %></strong></p>
   </div>
-  <a class="secondary-button" href="/api/fhir/export/<%= response.id %>">Exportar FHIR R4</a>
+  <div class="heading-actions">
+    <a class="secondary-button" href="/admin/atletas/<%= response.atleta_id %>">Ver histórico do atleta</a>
+    <a class="secondary-button" href="/api/fhir/export/<%= response.id %>">Exportar FHIR R4</a>
+  </div>
 </section>
 
 <section class="detail-card">

@@ -1,5 +1,7 @@
 const athleteRepository = require('../repositories/athlete.repository');
 const responseRepository = require('../repositories/response.repository');
+const analyticsService = require('../services/analytics.service');
+const athleteHistory = require('../services/athlete-history.service');
 const { PAIN_REGIONS } = require('../config/pain-regions');
 const { QUESTIONS } = require('../config/questionnaire');
 const { isUuid } = require('../validators/uuid.validator');
@@ -90,4 +92,29 @@ async function showResponseDetails(req, res, next) {
   }
 }
 
-module.exports = { renderForm, showForm, showAdmin, showResponseDetails };
+// Histórico do atleta: gráficos das respostas das últimas 4 semanas e alertas de dor.
+async function showAthleteHistory(req, res, next) {
+  if (!isUuid(req.params.id)) {
+    return res.status(404).render('pages/not-found', { title: 'Atleta não encontrado' });
+  }
+  try {
+    const athlete = await athleteRepository.findAthleteById(req.params.id);
+    if (!athlete) return res.status(404).render('pages/not-found', { title: 'Atleta não encontrado' });
+
+    const endDate = athleteHistory.localDate();
+    const [responses, analysis] = await Promise.all([
+      responseRepository.findAthleteHistory(athlete.id, { endDate, days: athleteHistory.HISTORY_DAYS }),
+      analyticsService.analyzeAthlete(athlete.id, endDate)
+    ]);
+
+    res.render('pages/athlete-history', {
+      title: `Histórico de ${athlete.nome}`,
+      athlete,
+      history: athleteHistory.buildHistory({ responses, endDate, analysis })
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { renderForm, showForm, showAdmin, showResponseDetails, showAthleteHistory };

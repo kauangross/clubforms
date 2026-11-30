@@ -10,7 +10,9 @@
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed.js",
     "db:seed:demo": "node scripts/seed-demo.js",
-    "test": "node --test"
+    "db:seed:history": "node scripts/seed-demo-history.js",
+    "test": "node --test",
+    "test:analytics": "python3 -m unittest discover -s analytics/tests -v"
   },
   "engines": {
     "node": ">=22"

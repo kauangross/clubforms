@@ -54,7 +54,7 @@ async function createResponse({ athleteId, answers, pains }) {
 async function findAllActiveResponses() {
   // Sem ORDER BY de propósito: o MVP não define ordenação da lista.
   const result = await db.query(
-    `SELECT r.id, r.submitted_at, a.nome AS athlete_name
+    `SELECT r.id, r.atleta_id, r.submitted_at, a.nome AS athlete_name
      FROM resposta_questionario r
      JOIN atleta a ON a.id = r.atleta_id
      WHERE r.deleted_at IS NULL`
@@ -102,6 +102,47 @@ async function findActiveResponseById(id) {
   };
 }
 
+const CLUB_TIME_ZONE = 'America/Sao_Paulo';
+
+// Envios ativos de um atleta nos últimos `days` dias até `endDate` (AAAA-MM-DD, data local
+// do clube), em ordem de envio, com as respostas e as dores de cada um.
+async function findAthleteHistory(athleteId, { endDate, days }) {
+  const responsesResult = await db.query(
+    `SELECT r.id, r.submitted_at,
+            to_char(r.submitted_at AT TIME ZONE $4, 'YYYY-MM-DD') AS dia
+     FROM resposta_questionario r
+     WHERE r.atleta_id = $1
+       AND r.deleted_at IS NULL
+       AND r.submitted_at >= (($2::date - $3::int)::timestamp AT TIME ZONE $4)
+       AND r.submitted_at < (($2::date + 1)::timestamp AT TIME ZONE $4)
+     ORDER BY r.submitted_at`,
+    [athleteId, endDate, days - 1, CLUB_TIME_ZONE]
+  );
+  const ids = responsesResult.rows.map((row) => row.id);
+  if (!ids.length) return [];
+
+  const [answersResult, painsResult] = await Promise.all([
+    db.query(
+      'SELECT resposta_id, question_code, answer_value FROM resposta_pergunta WHERE resposta_id = ANY($1::uuid[])',
+      [ids]
+    ),
+    db.query(
+      `SELECT d.resposta_id, d.regiao_codigo, d.intensidade, d.descricao_outro, g.nome AS region_name
+       FROM resposta_dor d
+       JOIN regiao_corporal g ON g.codigo = d.regiao_codigo
+       WHERE d.resposta_id = ANY($1::uuid[])`,
+      [ids]
+    )
+  ]);
+
+  const byId = new Map(responsesResult.rows.map((row) => [row.id, {
+    id: row.id, submittedAt: row.submitted_at, day: row.dia, answers: {}, pains: []
+  }]));
+  for (const row of answersResult.rows) byId.get(row.resposta_id).answers[row.question_code] = row.answer_value;
+  for (const row of painsResult.rows) byId.get(row.resposta_id).pains.push(row);
+  return [...byId.values()];
+}
+
 async function softDeleteResponse(id) {
   const result = await db.query(
     `UPDATE resposta_questionario
@@ -117,5 +158,6 @@ module.exports = {
   createResponse,
   findAllActiveResponses,
   findActiveResponseById,
+  findAthleteHistory,
   softDeleteResponse
 };
