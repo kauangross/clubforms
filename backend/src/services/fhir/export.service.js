@@ -4,18 +4,36 @@ const { buildQuestionnaireResource } = require('./questionnaire.resource');
 const {
   MEASURE_SYSTEM,
   BODY_REGION_SYSTEM,
+  PAIN_SEVERITY_CODING,
+  measureConcept,
   buildBodyRegionCodeSystem,
-  buildMeasureCodeSystem,
-  buildQuestionCodeSystem
+  buildMeasureCodeSystem
 } = require('./codesystems');
 const { derivedResourceId } = require('./ids');
 
-const SCORE_UNIT = { system: 'http://unitsofmeasure.org', code: '{score}', unit: '{score}' };
+const UCUM_SYSTEM = 'http://unitsofmeasure.org';
+const SCORE_UNIT = '{score}';
 const ATHLETE_IDENTIFIER_SYSTEM = `${FHIR_BASE_URL}/identifiers/athlete`;
 const RESPONSE_IDENTIFIER_SYSTEM = `${FHIR_BASE_URL}/identifiers/questionnaire-response`;
 
 function asDateTime(value) {
   return new Date(value).toISOString();
+}
+
+// Todas as Observations usam valueQuantity com unidade UCUM:
+// "h" para horas de sono e "{score}" para as escalas, inclusive o grau de dor.
+function quantity(value, ucumCode) {
+  return { value: Number(value), system: UCUM_SYSTEM, code: ucumCode, unit: ucumCode };
+}
+
+function surveyCategory() {
+  return [{
+    coding: [{
+      system: 'http://terminology.hl7.org/CodeSystem/observation-category',
+      code: 'survey',
+      display: 'Survey'
+    }]
+  }];
 }
 
 function buildPatient(athlete) {
@@ -86,72 +104,60 @@ function buildQuestionnaireResponse(response, patientFullUrl) {
     status: 'completed',
     subject: { reference: patientFullUrl },
     authored: asDateTime(response.submitted_at),
+    // Autorrelato: o próprio atleta preenche (author) e é a fonte das respostas (source).
+    author: { reference: patientFullUrl },
+    source: { reference: patientFullUrl },
     item: items
   };
 }
 
-function buildMeasureObservation({ response, patientFullUrl, code, display, value, unit }) {
-  const observation = {
+function buildMeasureObservation({ response, patientFullUrl, question }) {
+  // Mesmo system/código do item do Questionnaire (extração SDC). O código também
+  // compõe o id, que continua igual ao das exportações anteriores.
+  const { code, display, unit } = measureConcept(question);
+  return {
     resourceType: 'Observation',
     id: derivedResourceId(response.id, 'Observation', 'measure', code),
     status: 'final',
-    category: [{
-      coding: [{
-        system: 'http://terminology.hl7.org/CodeSystem/observation-category',
-        code: 'survey',
-        display: 'Survey'
-      }]
-    }],
+    category: surveyCategory(),
     code: {
       coding: [{ system: MEASURE_SYSTEM, code, display }],
       text: display
     },
     subject: { reference: patientFullUrl },
     effectiveDateTime: asDateTime(response.submitted_at),
+    performer: [{ reference: patientFullUrl }],
+    valueQuantity: quantity(response.answers[question.code], unit),
     derivedFrom: [{ reference: `urn:uuid:${response.id}` }]
   };
-
-  if (unit) {
-    observation.valueQuantity = { value: Number(value), ...unit };
-  } else {
-    observation.valueInteger = Number(value);
-  }
-  return observation;
 }
 
 function buildPainObservation({ response, patientFullUrl, pain }) {
-  if (pain.regiao_codigo === NO_PAIN_CODE) return null;
+  const noPain = pain.regiao_codigo === NO_PAIN_CODE;
   const observation = {
     resourceType: 'Observation',
     // Única por resposta: o banco garante uma linha por (resposta, região).
     id: derivedResourceId(response.id, 'Observation', 'pain', pain.regiao_codigo),
     status: 'final',
-    category: [{
-      coding: [{
-        system: 'http://terminology.hl7.org/CodeSystem/observation-category',
-        code: 'survey',
-        display: 'Survey'
-      }]
-    }],
-    code: {
-      coding: [{
-        system: 'http://loinc.org',
-        code: '72514-3',
-        display: 'Pain severity - 0-10 verbal numeric rating [Score] - Reported'
-      }]
-    },
+    category: surveyCategory(),
+    code: { coding: [{ ...PAIN_SEVERITY_CODING }] },
     subject: { reference: patientFullUrl },
     effectiveDateTime: asDateTime(response.submitted_at),
-    valueQuantity: { value: Number(pain.intensidade), ...SCORE_UNIT },
-    bodySite: {
-      coding: [{ system: BODY_REGION_SYSTEM, code: pain.regiao_codigo, display: pain.region_name }],
-      text: pain.region_name
-    },
-    derivedFrom: [{ reference: `urn:uuid:${response.id}` }]
+    performer: [{ reference: patientFullUrl }],
+    // "0 – Sem dor" vira grau 0 (no LOINC 72514-3, 0 = sem dor), sem bodySite:
+    // NONE não é uma região do corpo.
+    valueQuantity: quantity(noPain ? 0 : pain.intensidade, SCORE_UNIT)
   };
   if (pain.regiao_codigo === OTHER_PAIN_CODE && pain.descricao_outro) {
     observation.note = [{ text: `Região informada pelo atleta: ${pain.descricao_outro}` }];
   }
+  if (!noPain) {
+    observation.bodySite = {
+      coding: [{ system: BODY_REGION_SYSTEM, code: pain.regiao_codigo, display: pain.region_name }],
+      text: pain.region_name
+    };
+  }
+  observation.derivedFrom = [{ reference: `urn:uuid:${response.id}` }];
   return observation;
 }
 
@@ -162,45 +168,22 @@ function buildFhirBundle(response) {
   const questionnaireResponse = buildQuestionnaireResponse(response, patientFullUrl);
   const bodyRegionCodeSystem = buildBodyRegionCodeSystem();
   const measureCodeSystem = buildMeasureCodeSystem();
-  const questionCodeSystem = buildQuestionCodeSystem();
   const resources = [
     { fullUrl: patientFullUrl, resource: patient },
     { fullUrl: bodyRegionCodeSystem.url, resource: bodyRegionCodeSystem },
     { fullUrl: measureCodeSystem.url, resource: measureCodeSystem },
-    { fullUrl: questionCodeSystem.url, resource: questionCodeSystem },
     { fullUrl: QUESTIONNAIRE_URL, resource: questionnaire },
     { fullUrl: `urn:uuid:${response.id}`, resource: questionnaireResponse }
   ];
 
-  const measureMap = [
-    ['recovery', 'recovery', 'Recuperação do atleta'],
-    ['sleep_hours', 'sleep-hours', 'Horas de sono'],
-    ['sleep_quality', 'sleep-quality', 'Qualidade do sono'],
-    ['stress', 'stress', 'Nível de estresse'],
-    ['muscular_fatigue', 'muscular-fatigue', 'Fadiga muscular'],
-    ['hydration', 'hydration', 'Nível de hidratação']
-  ];
-
-  for (const [questionCode, observationCode, display] of measureMap) {
-    const unit = questionCode === 'sleep_hours'
-      ? { system: 'http://unitsofmeasure.org', code: 'h', unit: 'h' }
-      : null;
-    const observation = buildMeasureObservation({
-      response,
-      patientFullUrl,
-      code: observationCode,
-      display,
-      value: response.answers[questionCode],
-      unit
-    });
+  for (const question of QUESTIONS) {
+    const observation = buildMeasureObservation({ response, patientFullUrl, question });
     resources.push({ fullUrl: `urn:uuid:${observation.id}`, resource: observation });
   }
 
   for (const pain of response.pains) {
     const observation = buildPainObservation({ response, patientFullUrl, pain });
-    if (observation) {
-      resources.push({ fullUrl: `urn:uuid:${observation.id}`, resource: observation });
-    }
+    resources.push({ fullUrl: `urn:uuid:${observation.id}`, resource: observation });
   }
 
   return {

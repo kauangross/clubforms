@@ -1,4 +1,4 @@
-const { QUESTIONS } = require('../config/questionnaire');
+const { QUESTIONS, PAIN_QUESTION } = require('../config/questionnaire');
 const { PAIN_REGIONS, NO_PAIN_CODE, OTHER_PAIN_CODE } = require('../config/pain-regions');
 const { isUuid } = require('./uuid.validator');
 const VALID_REGION_CODES = new Set(PAIN_REGIONS.map((region) => region.code));
@@ -59,11 +59,17 @@ function validateSubmission(body) {
 
       const rawIntensity = body[`painIntensity_${regionCode}`];
       const intensity = parseNumeric(rawIntensity);
-      if (!Number.isInteger(intensity) || intensity < 1 || intensity > 10) {
+      if (
+        !Number.isInteger(intensity)
+        || intensity < PAIN_QUESTION.intensityMin
+        || intensity > PAIN_QUESTION.intensityMax
+      ) {
         const regionName = regionCode === OTHER_PAIN_CODE
           ? 'Outra região'
           : PAIN_REGIONS.find((region) => region.code === regionCode)?.name || regionCode;
-        errors.push(`Informe a intensidade da dor de ${regionName} entre 1 e 10.`);
+        errors.push(
+          `Informe a intensidade da dor de ${regionName} entre ${PAIN_QUESTION.intensityMin} e ${PAIN_QUESTION.intensityMax}.`
+        );
         continue;
       }
 
@@ -75,8 +81,8 @@ function validateSubmission(body) {
         errors.push('Descreva a região selecionada em “Outro”.');
         continue;
       }
-      if (regionCode === OTHER_PAIN_CODE && otherDescription.length > 120) {
-        errors.push('A descrição da outra região deve ter no máximo 120 caracteres.');
+      if (regionCode === OTHER_PAIN_CODE && otherDescription.length > PAIN_QUESTION.otherDescriptionMaxLength) {
+        errors.push(`A descrição da outra região deve ter no máximo ${PAIN_QUESTION.otherDescriptionMaxLength} caracteres.`);
         continue;
       }
 

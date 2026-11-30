@@ -69,7 +69,11 @@ const QUESTIONS = [
 const PAIN_QUESTION = {
   linkId: 'pain-entry',
   text: 'Dor localizada',
-  intensityText: 'Se sente dor muscular causada pelo exercício, qual o grau?'
+  intensityText: 'Se sente dor muscular causada pelo exercício, qual o grau?',
+  // Usados pela validação do envio e pelo Questionnaire FHIR (minValue/maxValue/maxLength).
+  intensityMin: 1,
+  intensityMax: 10,
+  otherDescriptionMaxLength: 120
 };
 
 module.exports = {
