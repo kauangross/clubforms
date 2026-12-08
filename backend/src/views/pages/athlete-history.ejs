@@ -1,25 +1,25 @@
 <%- include('../partials/header', { title, currentPage: 'admin' }) %>
-<div class="breadcrumbs"><a href="/admin">Painel do staff</a><span>/</span><span>Histórico do atleta</span></div>
+<div class="breadcrumbs"><a href="/admin">Staff panel</a><span>/</span><span>Athlete history</span></div>
 <section class="page-heading">
   <div>
-    <p class="eyebrow">HISTÓRICO DO ATLETA</p>
+    <p class="eyebrow">ATHLETE HISTORY</p>
     <h1><%= athlete.nome %></h1>
-    <p class="muted">Últimas <%= history.period.days / 7 %> semanas (<%= history.period.start %> a <%= history.period.end %>) · <strong><%= history.answeredCount %></strong> <%= history.answeredCount === 1 ? 'dia respondido' : 'dias respondidos' %></p>
+    <p class="muted">Last <%= history.period.days / 7 %> weeks (<%= history.period.start %> to <%= history.period.end %>) · <strong><%= history.answeredCount %></strong> <%= history.answeredCount === 1 ? 'day answered' : 'days answered' %></p>
   </div>
 </section>
 
 <section class="detail-card history-card">
   <div class="detail-card-heading">
     <div>
-      <h2>Alertas de dor</h2>
-      <p>Sinais encontrados nos últimos 14 dias pela análise em Python.</p>
+      <h2>Pain alerts</h2>
+      <p>Signals found in the last 14 days by the Python analysis.</p>
     </div>
   </div>
   <div class="history-body">
     <% if (!history.analysis.available) { %>
-      <div class="alert warning">Os alertas não puderam ser calculados agora. <%= history.analysis.message %></div>
+      <div class="alert warning">The alerts could not be calculated right now. <%= history.analysis.message %></div>
     <% } else if (!history.analysis.alertGroups.length) { %>
-      <p class="muted">Nenhum alerta nos últimos 14 dias.</p>
+      <p class="muted">No alerts in the last 14 days.</p>
     <% } else { %>
       <div class="alert-groups">
         <% history.analysis.alertGroups.forEach((group) => { %>
@@ -32,7 +32,7 @@
                 <% }) %>
               </div>
             </div>
-            <span class="signal-day">Último dia <%= group.lastDay %></span>
+            <span class="signal-day">Last day <%= group.lastDay %></span>
           </div>
         <% }) %>
       </div>
@@ -42,15 +42,15 @@
 
 <% if (!history.answeredCount) { %>
   <div class="empty-state">
-    <h3>Nenhuma resposta nas últimas <%= history.period.days / 7 %> semanas</h3>
-    <p>Quando o atleta enviar o formulário, os gráficos aparecerão aqui.</p>
+    <h3>No responses in the last <%= history.period.days / 7 %> weeks</h3>
+    <p>When the athlete submits the form, the charts will appear here.</p>
   </div>
 <% } else { %>
   <section class="detail-card history-card">
     <div class="detail-card-heading">
       <div>
-        <h2>Respostas ao longo do tempo</h2>
-        <p>Uma linha por pergunta, cada uma na sua escala. Se o atleta respondeu mais de uma vez no dia, vale o último envio.</p>
+        <h2>Answers over time</h2>
+        <p>One line per question, each on its own scale. If the athlete answered more than once in a day, the last submission counts.</p>
       </div>
     </div>
     <div class="history-body chart-grid">
@@ -58,9 +58,9 @@
         <figure class="chart-card">
           <figcaption>
             <span><%= chart.label %></span>
-            <small>escala <%= chart.min %>–<%= chart.max %><%= chart.unit ? ` ${chart.unit}` : '' %></small>
+            <small>scale <%= chart.min %>–<%= chart.max %><%= chart.unit ? ` ${chart.unit}` : '' %></small>
           </figcaption>
-          <svg viewBox="0 0 320 120" role="img" aria-label="<%= chart.label %> nas últimas semanas">
+          <svg viewBox="0 0 320 120" role="img" aria-label="<%= chart.label %> over the last weeks">
             <line x1="<%= chart.gridLeft %>" x2="<%= chart.gridRight %>" y1="<%= chart.gridTop %>" y2="<%= chart.gridTop %>" class="chart-grid-line"></line>
             <line x1="<%= chart.gridLeft %>" x2="<%= chart.gridRight %>" y1="<%= chart.gridBottom %>" y2="<%= chart.gridBottom %>" class="chart-grid-line"></line>
             <text x="<%= chart.gridLeft - 6 %>" y="<%= chart.gridTop + 4 %>" class="chart-axis" text-anchor="end"><%= chart.max %></text>
@@ -69,15 +69,15 @@
             <text x="<%= chart.gridRight %>" y="116" class="chart-axis" text-anchor="end"><%= chart.lastDayLabel %></text>
             <% if (chart.points.length > 1) { %><polyline points="<%= chart.polyline %>" class="chart-line"></polyline><% } %>
             <% chart.points.forEach((point) => { %>
-              <circle cx="<%= point.x %>" cy="<%= point.y %>" r="2.6" class="chart-dot"><title><%= point.day.slice(8, 10) %>/<%= point.day.slice(5, 7) %>: <%= point.label %></title></circle>
+              <circle cx="<%= point.x %>" cy="<%= point.y %>" r="2.6" class="chart-dot"><title><%= point.dayLabel %>: <%= point.label %></title></circle>
             <% }) %>
           </svg>
           <div class="chart-summary">
             <% if (chart.lastValue !== null) { %>
-              <span>Último: <strong><%= chart.lastValue %></strong> (<%= chart.lastDay %>)</span>
-              <span>Média: <strong><%= chart.average %></strong></span>
+              <span>Last: <strong><%= chart.lastValue %></strong> (<%= chart.lastDay %>)</span>
+              <span>Average: <strong><%= chart.average %></strong></span>
             <% } else { %>
-              <span>Sem respostas</span>
+              <span>No answers</span>
             <% } %>
           </div>
         </figure>
@@ -88,13 +88,13 @@
   <section class="detail-card history-card">
     <div class="detail-card-heading">
       <div>
-        <h2>Dor ao longo do tempo</h2>
-        <p>Grau por região em cada dia respondido.</p>
+        <h2>Pain over time</h2>
+        <p>Grade by region on each answered day.</p>
       </div>
     </div>
     <div class="history-body">
       <% if (!history.painMap.rows.length) { %>
-        <p class="muted">Nenhuma dor relatada no período.</p>
+        <p class="muted">No pain reported in this period.</p>
       <% } else { %>
         <div class="heatmap-scroll">
           <table class="heatmap">
@@ -107,7 +107,7 @@
                   <th class="heatmap-region"><%= row.name %></th>
                   <% row.cells.forEach((cell) => { %>
                     <% if (cell) { %>
-                      <td class="pain-<%= cell.level %>" title="<%= cell.note ? `${row.name}: ${cell.note}` : row.name %> – grau <%= cell.grade %>"><%= cell.grade %></td>
+                      <td class="pain-<%= cell.level %>" title="<%= cell.note ? `${row.name}: ${cell.note}` : row.name %> – grade <%= cell.grade %>"><%= cell.grade %></td>
                     <% } else { %>
                       <td></td>
                     <% } %>
@@ -118,10 +118,10 @@
           </table>
         </div>
         <div class="heatmap-legend">
-          <span><i class="pain-low"></i>grau 1–3</span>
-          <span><i class="pain-medium"></i>grau 4–6</span>
-          <span><i class="pain-high"></i>grau 7–10</span>
-          <span><i></i>respondeu sem essa dor</span>
+          <span><i class="pain-low"></i>grade 1–3</span>
+          <span><i class="pain-medium"></i>grade 4–6</span>
+          <span><i class="pain-high"></i>grade 7–10</span>
+          <span><i></i>answered without this pain</span>
         </div>
       <% } %>
     </div>
@@ -130,14 +130,14 @@
   <section class="detail-card history-card">
     <div class="detail-card-heading">
       <div>
-        <h2>Recuperação semanal</h2>
-        <p>Média da recuperação (1 a 10) em cada semana, só com os dias respondidos. Semanas começam na segunda-feira.</p>
+        <h2>Weekly recovery</h2>
+        <p>Average recovery (1 to 10) for each week, answered days only. Weeks start on Monday.</p>
       </div>
     </div>
     <div class="history-body">
       <div class="week-bars">
         <% history.weeks.forEach((week) => { %>
-          <div class="week" title="<%= week.count %> <%= week.count === 1 ? 'dia respondido' : 'dias respondidos' %>">
+          <div class="week" title="<%= week.count %> <%= week.count === 1 ? 'day answered' : 'days answered' %>">
             <span class="week-value"><%= week.mean === null ? '—' : week.mean %></span>
             <div class="week-bar <%= week.drop ? 'drop' : '' %>" style="height: <%= week.height %>px"></div>
             <span class="week-label"><%= week.label %></span>
@@ -152,6 +152,6 @@
 <% } %>
 
 <div class="detail-footer-actions">
-  <a href="/admin" class="secondary-button">← Voltar ao painel</a>
+  <a href="/admin" class="secondary-button">← Back to panel</a>
 </div>
 <%- include('../partials/footer') %>

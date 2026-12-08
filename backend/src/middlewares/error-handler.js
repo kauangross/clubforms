@@ -3,9 +3,9 @@ function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
 
   res.status(500).render('pages/error', {
-    title: 'Erro interno',
+    title: 'Internal error',
     message: process.env.NODE_ENV === 'production'
-      ? 'Não foi possível concluir a operação.'
+      ? 'The operation could not be completed.'
       : error.message
   });
 }

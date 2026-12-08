@@ -1,5 +1,3 @@
-// Testa a verificação feita antes de o servidor abrir a porta HTTP.
-// O acesso ao banco é substituído por um mock; não precisa de PostgreSQL.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../backend/src/config/database');

@@ -61,7 +61,6 @@ CREATE INDEX IF NOT EXISTS idx_resposta_pergunta_resposta
 CREATE INDEX IF NOT EXISTS idx_resposta_dor_resposta
     ON resposta_dor(resposta_id);
 
--- Garante que "NONE" (Sem dor) não possa coexistir com outra região no mesmo envio.
 CREATE OR REPLACE FUNCTION validar_exclusividade_sem_dor()
 RETURNS TRIGGER AS $$
 DECLARE

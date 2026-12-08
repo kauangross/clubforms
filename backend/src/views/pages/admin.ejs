@@ -1,50 +1,50 @@
 <%- include('../partials/header', { title, currentPage: 'admin' }) %>
 <section class="page-heading admin-heading">
   <div>
-    <p class="eyebrow">ADMINISTRAÇÃO</p>
-    <h1>Painel do staff</h1>
-    <p class="muted">Respostas enviadas pelos jogadores.</p>
+    <p class="eyebrow">ADMINISTRATION</p>
+    <h1>Staff panel</h1>
+    <p class="muted">Responses submitted by the players.</p>
   </div>
 </section>
 
 <% if (deleted) { %>
-  <div class="alert success" role="status">Resposta excluída da listagem. O registro foi preservado no banco de dados.</div>
+  <div class="alert success" role="status">Response removed from the list. The record was kept in the database.</div>
 <% } %>
 
 <section class="table-card">
   <div class="table-card-heading">
     <div>
-      <h2>Respostas do formulário</h2>
-      <p>Selecione uma resposta para consultar os dados enviados.</p>
+      <h2>Form responses</h2>
+      <p>Select a response to see the submitted data.</p>
     </div>
   </div>
   <% if (!responses.length) { %>
     <div class="empty-state compact">
-      <h3>Nenhuma resposta encontrada</h3>
-      <p>Quando um jogador enviar o formulário, o registro aparecerá aqui.</p>
+      <h3>No responses found</h3>
+      <p>When a player submits the form, the record will appear here.</p>
     </div>
   <% } else { %>
     <div class="table-scroll">
       <table class="responses-table">
         <thead>
           <tr>
-            <th>Jogador</th>
-            <th>Data da resposta</th>
-            <th class="actions-column">Ações</th>
+            <th>Player</th>
+            <th>Response date</th>
+            <th class="actions-column">Actions</th>
           </tr>
         </thead>
         <tbody>
           <% responses.forEach((response) => { %>
             <tr>
-              <td class="athlete-cell"><a href="/admin/atletas/<%= response.atleta_id %>" title="Ver histórico do atleta"><%= response.athlete_name %></a></td>
+              <td class="athlete-cell"><a href="/admin/atletas/<%= response.atleta_id %>" title="View athlete history"><%= response.athlete_name %></a></td>
               <td><%= formatDate(response.submitted_at) %></td>
               <td>
                 <div class="row-actions">
-                  <a class="table-action view-action" href="/admin/responses/<%= response.id %>">Visualizar</a>
-                  <a class="table-action history-action" href="/admin/atletas/<%= response.atleta_id %>">Histórico</a>
-                  <a class="table-action export-action" href="/api/fhir/export/<%= response.id %>">Exportar FHIR</a>
-                  <form action="/admin/responses/<%= response.id %>/delete" method="POST" onsubmit="return confirm('Deseja excluir esta resposta da listagem? O registro será mantido no banco de dados.');">
-                    <button class="table-action delete-action" type="submit">Excluir</button>
+                  <a class="table-action view-action" href="/admin/responses/<%= response.id %>">View</a>
+                  <a class="table-action history-action" href="/admin/atletas/<%= response.atleta_id %>">History</a>
+                  <a class="table-action export-action" href="/api/fhir/export/<%= response.id %>">Export FHIR</a>
+                  <form action="/admin/responses/<%= response.id %>/delete" method="POST" onsubmit="return confirm('Remove this response from the list? The record will be kept in the database.');">
+                    <button class="table-action delete-action" type="submit">Delete</button>
                   </form>
                 </div>
               </td>

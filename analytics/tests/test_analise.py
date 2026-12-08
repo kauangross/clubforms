@@ -1,7 +1,3 @@
-"""Testes das regras de dor, da recuperação semanal e do resumo usado pela página de histórico.
-
-Rodar na raiz do projeto: python3 -m unittest discover -s analytics/tests -v
-"""
 import json
 import sys
 import unittest
@@ -9,33 +5,28 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import pandas as pd  # noqa: E402
+import pandas as pd
 
-from historico import montar_resumo  # noqa: E402
-from recuperacao import recuperacao_semanal  # noqa: E402
-from sinais import (  # noqa: E402
+from historico import montar_resumo
+from recuperacao import recuperacao_semanal
+from sinais import (
     ESPALHAMENTO, INTENSIDADE, PERSISTENCIA, PIORA, RECORRENCIA,
     calcular_sinais, respostas_do_dia,
 )
 
 NOMES = {
-    "3": "Adutor de Coxa Direito", "7": "Posterior de Coxa Direito", "9": "Panturrilha Direita",
-    "F": "Lombar", "N": "Punho Direito", "P": "Cervical", "OTHER": "Outro", "NONE": "0 – Sem dor",
+    "3": "Right Thigh Adductor", "7": "Right Posterior Thigh", "9": "Right Calf",
+    "F": "Lower Back", "N": "Right Wrist", "P": "Neck", "OTHER": "Other", "NONE": "0 – No pain",
 }
 REF = "2026-11-30"
 
 
 def dias_seguidos(fim: str, quantidade: int) -> list:
-    """Datas consecutivas (AAAA-MM-DD) terminando em `fim`."""
     ultimo = pd.Timestamp(fim)
     return [(ultimo - pd.Timedelta(days=quantidade - 1 - i)).strftime("%Y-%m-%d") for i in range(quantidade)]
 
 
 def montar(historico, atleta="Atleta Teste", atleta_id="a1", recuperacao=None):
-    """historico: lista de (dia, {código: grau}); {} significa "Sem dor".
-
-    Também aceita (dia, {código: (grau, descrição)}) para "Outro".
-    """
     respostas, dores = [], []
     for i, (dia, regioes) in enumerate(historico):
         resposta_id = f"{atleta_id}-{i}"
@@ -67,7 +58,7 @@ class TestRegrasDeDor(unittest.TestCase):
         historico = [(d, {"F": 3} if i in (0, 3, 6) else {}) for i, d in enumerate(dias)]
         alertas = calcular_sinais(*montar(historico), REF)
         self.assertEqual(regras(alertas, "F"), {RECORRENCIA})
-        self.assertEqual(alertas.iloc[0]["detalhe"], "3 das últimas 7 respostas")
+        self.assertEqual(alertas.iloc[0]["detalhe"], "3 of the last 7 answers")
 
     def test_recorrencia_nao_dispara_com_2(self):
         dias = dias_seguidos(REF, 7)
@@ -78,7 +69,7 @@ class TestRegrasDeDor(unittest.TestCase):
         historico = [(d, {"9": 2}) for d in dias_seguidos(REF, 5)]
         alertas = calcular_sinais(*montar(historico), REF)
         self.assertIn(PERSISTENCIA, regras(alertas, "9"))
-        self.assertEqual(alertas[alertas["regra"] == PERSISTENCIA].iloc[0]["detalhe"], "5 respostas seguidas")
+        self.assertEqual(alertas[alertas["regra"] == PERSISTENCIA].iloc[0]["detalhe"], "5 answers in a row")
 
     def test_sem_dor_interrompe_a_persistencia(self):
         dias = dias_seguidos(REF, 6)
@@ -86,7 +77,6 @@ class TestRegrasDeDor(unittest.TestCase):
         self.assertNotIn(PERSISTENCIA, regras(calcular_sinais(*montar(historico), REF)))
 
     def test_conta_respostas_e_nao_dias_do_calendario(self):
-        # 5 respostas seguidas em 7 dias do calendário (o atleta não respondeu em 2 dias).
         dias = ["2026-11-23", "2026-11-24", "2026-11-26", "2026-11-28", "2026-11-30"]
         alertas = calcular_sinais(*montar([(d, {"9": 2}) for d in dias]), REF)
         self.assertIn(PERSISTENCIA, regras(alertas, "9"))
@@ -105,10 +95,10 @@ class TestRegrasDeDor(unittest.TestCase):
         self.assertNotIn(PIORA, regras(calcular_sinais(*montar(com_falha), REF)))
 
     def test_intensidade_inclui_outro_com_a_descricao(self):
-        historico = [(REF, {"OTHER": (8, "Pescoço lateral")})]
+        historico = [(REF, {"OTHER": (8, "Side of the neck")})]
         alertas = calcular_sinais(*montar(historico), REF)
         self.assertEqual(list(alertas["regra"]), [INTENSIDADE])
-        self.assertEqual(alertas.iloc[0]["regiao"], "Outro: Pescoço lateral")
+        self.assertEqual(alertas.iloc[0]["regiao"], "Other: Side of the neck")
 
     def test_intensidade_abaixo_de_7_ou_fora_da_janela_nao_dispara(self):
         self.assertTrue(calcular_sinais(*montar([(REF, {"3": 6})]), REF).empty)
@@ -119,7 +109,7 @@ class TestRegrasDeDor(unittest.TestCase):
         alertas = calcular_sinais(*montar(historico), REF)
         espalhamento = alertas[alertas["regra"] == ESPALHAMENTO]
         self.assertEqual(len(espalhamento), 1)
-        self.assertEqual(espalhamento.iloc[0]["regiao"], "Punho Direito e Cervical")
+        self.assertEqual(espalhamento.iloc[0]["regiao"], "Right Wrist and Neck")
 
     def test_regiao_vista_nos_14_dias_anteriores_nao_e_nova(self):
         historico = [("2026-11-20", {"N": 2})] + list(zip(dias_seguidos(REF, 3), [{}, {"N": 3}, {"P": 4}]))
@@ -139,7 +129,7 @@ class TestRegrasDeDor(unittest.TestCase):
 
 class TestRecuperacaoSemanal(unittest.TestCase):
     def test_semana_abaixo_do_normal_fica_marcada(self):
-        dias = dias_seguidos("2026-11-26", 17)  # 10/11 a 26/11
+        dias = dias_seguidos("2026-11-26", 17)
         recuperacao = [8, 8, 7, 8, 8, 7, 8, 8, 7, 8, 8, 7, 8, 8] + [4, 5, 4]
         respostas, _ = montar([(d, {}) for d in dias], recuperacao=recuperacao)
         semanal = recuperacao_semanal(respostas_do_dia(respostas), REF, semanas=3).set_index("semana")
@@ -162,13 +152,12 @@ class TestResumoDoAtleta(unittest.TestCase):
         resumo = montar_resumo(respostas, dores, "a1", REF)
         self.assertEqual(resumo["data_referencia"], REF)
         self.assertEqual({a["regra"] for a in resumo["alertas"]}, {INTENSIDADE, PIORA, RECORRENCIA})
-        self.assertTrue(all(a["regiao"] == "Panturrilha Direita" for a in resumo["alertas"]))
+        self.assertTrue(all(a["regiao"] == "Right Calf" for a in resumo["alertas"]))
         self.assertEqual(resumo["alertas"][0]["dia"], REF)
         self.assertEqual(resumo["semanas_em_queda"], [])
-        json.dumps(resumo, allow_nan=False)  # precisa virar JSON válido
+        json.dumps(resumo, allow_nan=False)
 
     def test_resumo_com_espalhamento_vira_json_valido(self):
-        # O espalhamento não tem código de região; no Pandas 3 o campo vazio vira NaN.
         historico = list(zip(dias_seguidos(REF, 3), [{}, {"N": 3}, {"P": 4}]))
         resumo = montar_resumo(*montar(historico), "a1", REF)
         espalhamento = [a for a in resumo["alertas"] if a["regra"] == ESPALHAMENTO]

@@ -7,8 +7,8 @@ const { QUESTIONS } = require('../config/questionnaire');
 const { isUuid } = require('../validators/uuid.validator');
 
 function formatDate(value) {
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'America/Sao_Paulo'
   }).format(new Date(value));
@@ -22,12 +22,10 @@ const EMPTY_FORM_VALUES = Object.freeze({
   otherPainDescription: ''
 });
 
-// Renderiza o formulário. Usado no GET / e também pelo envio recusado, que passa
-// os valores já preenchidos e os erros encontrados.
 async function renderForm(res, { status = 200, values = EMPTY_FORM_VALUES, errors = [], submitted = false } = {}) {
   const athletes = await athleteRepository.findActiveAthletes();
   return res.status(status).render('pages/form', {
-    title: 'Formulário de bem-estar',
+    title: 'Wellness form',
     athletes,
     painRegions: PAIN_REGIONS,
     questions: QUESTIONS,
@@ -49,7 +47,7 @@ async function showAdmin(req, res, next) {
   try {
     const responses = await responseRepository.findAllActiveResponses();
     res.render('pages/admin', {
-      title: 'Painel do staff',
+      title: 'Staff panel',
       responses,
       formatDate,
       deleted: req.query.excluida === '1'
@@ -61,16 +59,16 @@ async function showAdmin(req, res, next) {
 
 async function showResponseDetails(req, res, next) {
   if (!isUuid(req.params.id)) {
-    return res.status(404).render('pages/not-found', { title: 'Resposta não encontrada' });
+    return res.status(404).render('pages/not-found', { title: 'Response not found' });
   }
   try {
     const response = await responseRepository.findActiveResponseById(req.params.id);
-    if (!response) return res.status(404).render('pages/not-found', { title: 'Resposta não encontrada' });
+    if (!response) return res.status(404).render('pages/not-found', { title: 'Response not found' });
 
     const answerRows = QUESTIONS.map((question) => ({
       question: question.text,
       value: response.answers[question.code],
-      suffix: question.code === 'sleep_hours' ? 'horas' : ''
+      suffix: question.code === 'sleep_hours' ? 'hours' : ''
     }));
 
     const painRows = response.pains.map((pain) => ({
@@ -81,7 +79,7 @@ async function showResponseDetails(req, res, next) {
     }));
 
     res.render('pages/response-detail', {
-      title: 'Detalhes da resposta',
+      title: 'Response details',
       response,
       answerRows,
       painRows,
@@ -92,14 +90,13 @@ async function showResponseDetails(req, res, next) {
   }
 }
 
-// Histórico do atleta: gráficos das respostas das últimas 4 semanas e alertas de dor.
 async function showAthleteHistory(req, res, next) {
   if (!isUuid(req.params.id)) {
-    return res.status(404).render('pages/not-found', { title: 'Atleta não encontrado' });
+    return res.status(404).render('pages/not-found', { title: 'Athlete not found' });
   }
   try {
     const athlete = await athleteRepository.findAthleteById(req.params.id);
-    if (!athlete) return res.status(404).render('pages/not-found', { title: 'Atleta não encontrado' });
+    if (!athlete) return res.status(404).render('pages/not-found', { title: 'Athlete not found' });
 
     const endDate = athleteHistory.localDate();
     const [responses, analysis] = await Promise.all([
@@ -108,7 +105,7 @@ async function showAthleteHistory(req, res, next) {
     ]);
 
     res.render('pages/athlete-history', {
-      title: `Histórico de ${athlete.nome}`,
+      title: `${athlete.nome} · History`,
       athlete,
       history: athleteHistory.buildHistory({ responses, endDate, analysis })
     });

@@ -11,7 +11,7 @@ async function createResponse({ athleteId, answers, pains }) {
       [athleteId]
     );
     if (!athlete.rowCount) {
-      const error = new Error('O jogador selecionado não está disponível.');
+      const error = new Error('The selected player is not available.');
       error.code = 'ATHLETE_NOT_FOUND';
       throw error;
     }
@@ -52,7 +52,6 @@ async function createResponse({ athleteId, answers, pains }) {
 }
 
 async function findAllActiveResponses() {
-  // Sem ORDER BY de propósito: o MVP não define ordenação da lista.
   const result = await db.query(
     `SELECT r.id, r.atleta_id, r.submitted_at, a.nome AS athlete_name
      FROM resposta_questionario r
@@ -104,8 +103,6 @@ async function findActiveResponseById(id) {
 
 const CLUB_TIME_ZONE = 'America/Sao_Paulo';
 
-// Envios ativos de um atleta nos últimos `days` dias até `endDate` (AAAA-MM-DD, data local
-// do clube), em ordem de envio, com as respostas e as dores de cada um.
 async function findAthleteHistory(athleteId, { endDate, days }) {
   const responsesResult = await db.query(
     `SELECT r.id, r.submitted_at,

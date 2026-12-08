@@ -1,14 +1,10 @@
 const db = require('../config/database');
 const { PAIN_REGIONS, NO_PAIN_CODE, OTHER_PAIN_CODE } = require('../config/pain-regions');
 
-// Códigos que o formulário pode enviar. Todos precisam existir em regiao_corporal,
-// senão a gravação falha por chave estrangeira.
 const EXPECTED_CATALOG_CODES = [...PAIN_REGIONS.map((region) => region.code), NO_PAIN_CODE, OTHER_PAIN_CODE];
 
 const UNDEFINED_TABLE = '42P01';
 
-// Confere, antes de abrir a porta HTTP, se o banco está pronto para receber envios.
-// Erros de conexão são lançados; problemas de preparo voltam como { ok: false, message }.
 async function checkDatabaseReady() {
   await db.query('SELECT 1');
 

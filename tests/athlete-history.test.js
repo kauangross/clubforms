@@ -1,5 +1,3 @@
-// Página de histórico do atleta: montagem dos gráficos, chamada à análise em Python e rota.
-// O banco e o Python são substituídos por mocks ou por um "python" falso, então não precisa de PostgreSQL.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,23 +22,23 @@ function response(day, answers, pains, minute = 0) {
   };
 }
 
-const NO_PAIN = [{ regiao_codigo: 'NONE', intensidade: null, descricao_outro: null, region_name: '0 – Sem dor' }];
-const calf = (grade) => [{ regiao_codigo: '9', intensidade: grade, descricao_outro: null, region_name: 'Panturrilha Direita' }];
+const NO_PAIN = [{ regiao_codigo: 'NONE', intensidade: null, descricao_outro: null, region_name: '0 – No pain' }];
+const calf = (grade) => [{ regiao_codigo: '9', intensidade: grade, descricao_outro: null, region_name: 'Right Calf' }];
 
 const RESPONSES = [
   response('2026-11-24', {}, NO_PAIN),
   response('2026-11-26', { recovery: 6 }, calf(3)),
   response('2026-11-27', { recovery: 5 }, calf(4)),
   response('2026-11-28', { recovery: 9 }, calf(2), 0),
-  response('2026-11-28', { recovery: 4 }, calf(6), 30) // último envio do dia vale
+  response('2026-11-28', { recovery: 4 }, calf(6), 30)
 ];
 
 const ANALYSIS = {
   available: true,
   alerts: [
-    { regra: 'Recorrência', regiao_codigo: '9', regiao: 'Panturrilha Direita', dia: '2026-11-28', detalhe: '3 das últimas 7 respostas' },
-    { regra: 'Piora', regiao_codigo: '9', regiao: 'Panturrilha Direita', dia: '2026-11-28', detalhe: '3 → 4 → 6' },
-    { regra: 'Intensidade', regiao_codigo: '4', regiao: 'Adutor de Coxa Esquerdo', dia: '2026-11-20', detalhe: 'Grau 8' }
+    { regra: 'Recurrence', regiao_codigo: '9', regiao: 'Right Calf', dia: '2026-11-28', detalhe: '3 of the last 7 answers' },
+    { regra: 'Worsening', regiao_codigo: '9', regiao: 'Right Calf', dia: '2026-11-28', detalhe: '3 → 4 → 6' },
+    { regra: 'Intensity', regiao_codigo: '4', regiao: 'Left Thigh Adductor', dia: '2026-11-20', detalhe: 'Grade 8' }
   ],
   dropWeeks: [{ semana: '2026-11-23', media: 5, referencia: 8 }]
 };
@@ -48,11 +46,12 @@ const ANALYSIS = {
 test('gráficos usam o último envio de cada dia e a escala de cada pergunta', () => {
   const history = buildHistory({ responses: RESPONSES, endDate: END_DATE, analysis: ANALYSIS });
   assert.equal(history.answeredCount, 4);
-  assert.deepEqual(history.period, { start: '03/11', end: '30/11', days: 28 });
+  assert.deepEqual(history.period, { start: 'Nov 3', end: 'Nov 30', days: 28 });
   const recovery = history.charts.find((chart) => chart.code === 'recovery');
   assert.equal(recovery.points.length, 4);
   assert.equal(recovery.lastValue, '4');
-  assert.equal(recovery.lastDay, '28/11');
+  assert.equal(recovery.lastDay, 'Nov 28');
+  assert.equal(recovery.points[0].dayLabel, 'Nov 24');
   const stress = history.charts.find((chart) => chart.code === 'stress');
   assert.equal(stress.max, 7);
   assert.ok(stress.points.every((point) => point.y >= stress.gridTop && point.y <= stress.gridBottom));
@@ -60,7 +59,7 @@ test('gráficos usam o último envio de cada dia e a escala de cada pergunta', (
 
 test('mapa de dor ignora "Sem dor" e mostra o grau de cada dia respondido', () => {
   const { painMap } = buildHistory({ responses: RESPONSES, endDate: END_DATE, analysis: ANALYSIS });
-  assert.deepEqual(painMap.columns, ['24/11', '26/11', '27/11', '28/11']);
+  assert.deepEqual(painMap.columns, ['Nov 24', 'Nov 26', 'Nov 27', 'Nov 28']);
   assert.equal(painMap.rows.length, 1);
   assert.deepEqual(painMap.rows[0].cells.map((cell) => cell && cell.grade), [null, 3, 4, 6]);
   assert.deepEqual(painMap.rows[0].cells.map((cell) => cell && cell.level), [null, 'low', 'medium', 'medium']);
@@ -70,24 +69,24 @@ test('recuperação semanal: média por semana e destaque da semana indicada pel
   const { weeks } = buildHistory({ responses: RESPONSES, endDate: END_DATE, analysis: ANALYSIS });
   assert.equal(weekStart('2026-11-30'), '2026-11-30');
   assert.equal(weekStart('2026-11-29'), '2026-11-23');
-  const week = weeks.find((item) => item.label === '23/11');
-  assert.equal(week.mean, '5,8'); // (8 + 6 + 5 + 4) / 4
+  const week = weeks.find((item) => item.label === 'Nov 23');
+  assert.equal(week.mean, '5.8');
   assert.equal(week.drop, true);
-  assert.match(week.note, /abaixo do normal do atleta \(8,0\)/);
-  assert.equal(weeks.find((item) => item.label === '30/11').mean, null);
+  assert.match(week.note, /^Week of Nov 23: average 5\.0, below the athlete's usual level \(8\.0\)\.$/);
+  assert.equal(weeks.find((item) => item.label === 'Nov 30').mean, null);
 });
 
 test('alertas agrupados por região, com o mais grave primeiro', () => {
   const groups = groupAlerts(ANALYSIS.alerts);
-  assert.deepEqual(groups.map((group) => group.region), ['Adutor de Coxa Esquerdo', 'Panturrilha Direita']);
-  assert.deepEqual(groups[1].signals.map((signal) => signal.rule), ['Piora', 'Recorrência']);
+  assert.deepEqual(groups.map((group) => group.region), ['Left Thigh Adductor', 'Right Calf']);
+  assert.deepEqual(groups[1].signals.map((signal) => signal.rule), ['Worsening', 'Recurrence']);
   assert.equal(groups[0].signals[0].strong, true);
 });
 
 test('análise em Python: lê o JSON do script e explica quando falha', async (t) => {
   const fakePython = path.join(os.tmpdir(), `clubforms-python-falso-${process.pid}.js`);
   fs.writeFileSync(fakePython, `#!${process.execPath}\nconst args = process.argv.slice(2);\n`
-    + 'process.stdout.write(JSON.stringify({ alertas: [{ regra: "Intensidade", atleta: args[2] }], semanas_em_queda: [] }));\n');
+    + 'process.stdout.write(JSON.stringify({ alertas: [{ regra: "Intensity", atleta: args[2] }], semanas_em_queda: [] }));\n');
   fs.chmodSync(fakePython, 0o755);
   t.after(() => fs.rmSync(fakePython, { force: true }));
 
@@ -97,15 +96,15 @@ test('análise em Python: lê o JSON do script e explica quando falha', async (t
   process.env.PYTHON_BIN = fakePython;
   const ok = await analyticsService.analyzeAthlete(ATHLETE_ID, END_DATE);
   assert.equal(ok.available, true);
-  assert.deepEqual(ok.alerts, [{ regra: 'Intensidade', atleta: ATHLETE_ID }]);
+  assert.deepEqual(ok.alerts, [{ regra: 'Intensity', atleta: ATHLETE_ID }]);
 
   process.env.PYTHON_BIN = path.join(os.tmpdir(), 'nao-existe', 'python');
   const missing = await analyticsService.analyzeAthlete(ATHLETE_ID, END_DATE);
   assert.equal(missing.available, false);
-  assert.match(missing.message, /Python não encontrado/);
+  assert.match(missing.message, /Python not found/);
 
   assert.match(
-    analyticsService.explainFailure({ code: 3 }, 'Faltam as dependências Python da análise (pandas). Com o ambiente virtual ativado, rode: pip install -r analytics/requirements.txt\n'),
+    analyticsService.explainFailure({ code: 3 }, 'Missing Python dependencies for the analysis (pandas). With the virtual environment active, run: pip install -r analytics/requirements.txt\n'),
     /pip install -r analytics\/requirements.txt/
   );
   assert.equal(
@@ -125,7 +124,7 @@ test.describe('rota GET /admin/atletas/:id', () => {
   test.after(() => new Promise((resolve) => server.close(resolve)));
 
   test('mostra alertas, gráficos e mapa de dor do atleta', async (t) => {
-    t.mock.method(athleteRepository, 'findAthleteById', async () => ({ id: ATHLETE_ID, nome: 'Atleta Teste', ativo: true }));
+    t.mock.method(athleteRepository, 'findAthleteById', async () => ({ id: ATHLETE_ID, nome: 'Test Athlete', ativo: true }));
     t.mock.method(responseRepository, 'findAthleteHistory', async () => RESPONSES);
     const analyze = t.mock.method(analyticsService, 'analyzeAthlete', async () => ANALYSIS);
 
@@ -133,22 +132,23 @@ test.describe('rota GET /admin/atletas/:id', () => {
     const html = await page.text();
     assert.equal(page.status, 200);
     assert.equal(analyze.mock.calls[0].arguments[0], ATHLETE_ID);
-    assert.match(html, /<h1>Atleta Teste<\/h1>/);
-    assert.match(html, /Piora<\/span><span class="signal-detail">3 → 4 → 6/);
+    assert.match(html, /<h1>Test Athlete<\/h1>/);
+    assert.match(html, /Worsening<\/span><span class="signal-detail">3 → 4 → 6/);
     assert.equal((html.match(/<svg /g) || []).length, 6, 'um gráfico por pergunta');
-    assert.match(html, /<th class="heatmap-region">Panturrilha Direita<\/th>/);
-    assert.match(html, /Semana de 23\/11/);
+    assert.match(html, /<th class="heatmap-region">Right Calf<\/th>/);
+    assert.match(html, /Week of Nov 23/);
+    assert.match(html, /<html lang="en">/);
   });
 
   test('sem Python, a página abre com os gráficos e um aviso no lugar dos alertas', async (t) => {
-    t.mock.method(athleteRepository, 'findAthleteById', async () => ({ id: ATHLETE_ID, nome: 'Atleta Teste', ativo: true }));
+    t.mock.method(athleteRepository, 'findAthleteById', async () => ({ id: ATHLETE_ID, nome: 'Test Athlete', ativo: true }));
     t.mock.method(responseRepository, 'findAthleteHistory', async () => RESPONSES);
     t.mock.method(analyticsService, 'analyzeAthlete', async () => ({
-      available: false, message: 'Python não encontrado.', alerts: [], dropWeeks: []
+      available: false, message: 'Python not found.', alerts: [], dropWeeks: []
     }));
 
     const html = await (await fetch(`${baseUrl}/admin/atletas/${ATHLETE_ID}`)).text();
-    assert.match(html, /Os alertas não puderam ser calculados agora\. Python não encontrado\./);
+    assert.match(html, /The alerts could not be calculated right now\. Python not found\./);
     assert.equal((html.match(/<svg /g) || []).length, 6);
   });
 

@@ -1,7 +1,6 @@
 require('dotenv').config();
 const fs = require('node:fs/promises');
 const path = require('node:path');
-// Mesma conexão da aplicação: respeita DATABASE_URL e DB_SSL do .env.
 const pool = require('../backend/src/config/database');
 
 async function main() {

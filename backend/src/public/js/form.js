@@ -9,15 +9,10 @@
   const intensityContainer = document.getElementById('pain-intensity-fields');
   const otherDescriptionField = document.getElementById('other-description-field');
   const otherDescriptionInput = document.getElementById('otherPainDescription');
-  const NO_PAIN_SELECTION_MESSAGE = 'Selecione pelo menos uma região de dor ou a opção “0 – Sem dor”.';
+  const NO_PAIN_SELECTION_MESSAGE = 'Select at least one pain region or “0 – No pain”.';
 
-  // Grau escolhido para cada região marcada (código -> valor). Os campos de grau são
-  // redesenhados a cada mudança de seleção; este mapa guarda o que o jogador já escolheu
-  // para que marcar/desmarcar outra região não apague os graus informados.
   const intensityByRegion = new Map();
 
-  // Quando o servidor devolve o formulário com erro, os graus enviados chegam em
-  // data-initial-intensity e são restaurados aqui.
   [...regionCheckboxes, otherCheckbox].forEach((input) => {
     if (input.checked && input.dataset.initialIntensity) {
       intensityByRegion.set(input.value, input.dataset.initialIntensity);
@@ -26,7 +21,7 @@
 
   const dateElement = document.getElementById('today-date');
   if (dateElement) {
-    dateElement.textContent = new Intl.DateTimeFormat('pt-BR', {
+    dateElement.textContent = new Intl.DateTimeFormat('en-US', {
       dateStyle: 'long'
     }).format(new Date());
   }
@@ -37,7 +32,7 @@
         code: input.dataset.regionCode,
         name: input.dataset.regionName
       })),
-      ...(otherCheckbox.checked ? [{ code: 'OTHER', name: 'Outro' }] : [])
+      ...(otherCheckbox.checked ? [{ code: 'OTHER', name: 'Other' }] : [])
     ];
   }
 
@@ -53,14 +48,12 @@
     const select = document.createElement('select');
     select.className = 'select-control';
     select.id = `pain-intensity-${region.code}`;
-    // Campo plano (painIntensity_<código>): com colchetes, o parser do Express
-    // transformava códigos numéricos ("1", "7") em índices de array e a intensidade se perdia.
     select.name = `painIntensity_${region.code}`;
     select.required = true;
 
     const placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = 'Grau de 1 a 10';
+    placeholder.textContent = 'Grade 1 to 10';
     select.appendChild(placeholder);
 
     for (let value = 1; value <= 10; value += 1) {
@@ -88,7 +81,6 @@
     const hasNoPain = noneCheckbox.checked;
     const selected = selectedPainRegions();
 
-    // Esquece o grau das regiões que deixaram de estar marcadas.
     const selectedCodes = new Set(hasNoPain ? [] : selected.map((region) => region.code));
     [...intensityByRegion.keys()].forEach((code) => {
       if (!selectedCodes.has(code)) intensityByRegion.delete(code);

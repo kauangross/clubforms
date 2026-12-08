@@ -1,24 +1,24 @@
 <%- include('../partials/header', { title, currentPage: 'admin' }) %>
-<div class="breadcrumbs"><a href="/admin">Painel do staff</a><span>/</span><span>Resposta</span></div>
+<div class="breadcrumbs"><a href="/admin">Staff panel</a><span>/</span><span>Response</span></div>
 <section class="page-heading detail-heading">
   <div>
-    <p class="eyebrow">CONSULTA DE RESPOSTA</p>
+    <p class="eyebrow">RESPONSE DETAILS</p>
     <h1><%= response.athlete_name %></h1>
-    <p class="muted">Enviada em <strong><%= formatDate(response.submitted_at) %></strong></p>
+    <p class="muted">Submitted on <strong><%= formatDate(response.submitted_at) %></strong></p>
   </div>
   <div class="heading-actions">
-    <a class="secondary-button" href="/admin/atletas/<%= response.atleta_id %>">Ver histórico do atleta</a>
-    <a class="secondary-button" href="/api/fhir/export/<%= response.id %>">Exportar FHIR R4</a>
+    <a class="secondary-button" href="/admin/atletas/<%= response.atleta_id %>">View athlete history</a>
+    <a class="secondary-button" href="/api/fhir/export/<%= response.id %>">Export FHIR R4</a>
   </div>
 </section>
 
 <section class="detail-card">
   <div class="detail-card-heading">
     <div>
-      <h2>Respostas do questionário</h2>
-      <p>Visualização somente leitura dos dados enviados pelo jogador.</p>
+      <h2>Questionnaire answers</h2>
+      <p>Read-only view of the data submitted by the player.</p>
     </div>
-    <span class="readonly-tag">Somente leitura</span>
+    <span class="readonly-tag">Read only</span>
   </div>
   <div class="detail-list">
     <% answerRows.forEach((row, index) => { %>
@@ -36,12 +36,12 @@
 <section class="detail-card pain-detail-card">
   <div class="detail-card-heading">
     <div>
-      <h2>Dor localizada</h2>
-      <p>Regiões e graus informados no envio.</p>
+      <h2>Localized pain</h2>
+      <p>Regions and grades reported in this submission.</p>
     </div>
   </div>
   <% if (painRows.length === 1 && painRows[0].noPain) { %>
-    <div class="no-pain-result">0 – Sem dor</div>
+    <div class="no-pain-result">0 – No pain</div>
   <% } else { %>
     <div class="pain-result-list">
       <% painRows.forEach((pain) => { %>
@@ -58,6 +58,6 @@
 </section>
 
 <div class="detail-footer-actions">
-  <a href="/admin" class="secondary-button">← Voltar ao painel</a>
+  <a href="/admin" class="secondary-button">← Back to panel</a>
 </div>
 <%- include('../partials/footer') %>

@@ -1,4 +1,3 @@
-// Ordenação da lista de atletas do formulário. O banco é substituído por um mock.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../backend/src/config/database');

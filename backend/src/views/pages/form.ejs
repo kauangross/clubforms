@@ -1,26 +1,26 @@
 <%- include('../partials/header', { title, currentPage: 'form' }) %>
 <section class="page-heading">
   <div>
-    <p class="eyebrow">QUESTIONÁRIO PRÉ-TREINO</p>
-    <h1>Como você está hoje?</h1>
-    <p class="muted">Responda às perguntas considerando como você está se sentindo neste momento.</p>
+    <p class="eyebrow">PRE-TRAINING QUESTIONNAIRE</p>
+    <h1>How are you today?</h1>
+    <p class="muted">Answer the questions based on how you feel right now.</p>
   </div>
   <div class="date-card">
-    <span class="date-label">Data de preenchimento</span>
-    <strong id="today-date">Registrada no envio</strong>
-    <small>O horário oficial será registrado pelo sistema.</small>
+    <span class="date-label">Date</span>
+    <strong id="today-date">Recorded on submission</strong>
+    <small>The official time is recorded by the system.</small>
   </div>
 </section>
 
 <% if (submitted) { %>
-  <div class="alert success" role="status">Resposta enviada e armazenada com sucesso. Obrigado!</div>
+  <div class="alert success" role="status">Response submitted and saved. Thank you!</div>
 <% } %>
 <% if (errorMessages && errorMessages.length) { %>
   <div class="alert error" role="alert">
     <% if (errorMessages.length === 1) { %>
       <%= errorMessages[0] %>
     <% } else { %>
-      <strong>Corrija os itens abaixo para enviar. Suas respostas foram mantidas.</strong>
+      <strong>Fix the items below to submit. Your answers were kept.</strong>
       <ul class="error-list">
         <% errorMessages.forEach((message) => { %><li><%= message %></li><% }) %>
       </ul>
@@ -30,8 +30,8 @@
 
 <% if (!athletes.length) { %>
   <div class="empty-state">
-    <h2>Nenhum jogador cadastrado</h2>
-    <p>Adicione os atletas na tabela <code>atleta</code> do PostgreSQL para habilitar o formulário.</p>
+    <h2>No players registered</h2>
+    <p>Add the athletes to the <code>atleta</code> table in PostgreSQL to enable the form.</p>
   </div>
 <% } else { %>
 <form class="form-card" action="/responses" method="POST" id="wellness-form">
@@ -39,13 +39,13 @@
     <div class="section-heading">
       <span class="section-number">01</span>
       <div>
-        <h2>Identificação</h2>
-        <p>Selecione seu nome para identificar este envio.</p>
+        <h2>Identification</h2>
+        <p>Select your name to identify this submission.</p>
       </div>
     </div>
-    <label class="field-label" for="athleteId">Nome do jogador <span class="required">*</span></label>
+    <label class="field-label" for="athleteId">Player name <span class="required">*</span></label>
     <select id="athleteId" name="athleteId" class="select-control" required>
-      <option value="">Selecione seu nome</option>
+      <option value="">Select your name</option>
       <% athletes.forEach((athlete) => { %>
         <option value="<%= athlete.id %>"<%= values.athleteId === athlete.id ? ' selected' : '' %>><%= athlete.nome %></option>
       <% }) %>
@@ -56,8 +56,8 @@
     <div class="section-heading">
       <span class="section-number">02</span>
       <div>
-        <h2>Bem-estar</h2>
-        <p>Informe sua percepção para cada indicador.</p>
+        <h2>Wellness</h2>
+        <p>Rate how you feel for each indicator.</p>
       </div>
     </div>
     <div class="question-grid">
@@ -75,12 +75,12 @@
               min="<%= question.min %>"
               max="<%= question.max %>"
               step="<%= question.step %>"
-              placeholder="Ex.: 5,5"
+              placeholder="e.g. 7.5"
               required
             >
           <% } else { %>
             <select id="<%= question.code %>" name="<%= question.code %>" class="select-control" required>
-              <option value="">Selecione</option>
+              <option value="">Select</option>
               <% for (let value = question.min; value <= question.max; value += 1) { %>
                 <option value="<%= value %>"<%= previousAnswer === String(value) ? ' selected' : '' %>><%= value %></option>
               <% } %>
@@ -96,14 +96,14 @@
     <div class="section-heading">
       <span class="section-number">03</span>
       <div>
-        <h2>Dor localizada</h2>
-        <p>Selecione todas as regiões em que sente dor. A opção “0 – Sem dor” é exclusiva.</p>
+        <h2>Localized pain</h2>
+        <p>Select every region where you feel pain. “0 – No pain” cannot be combined with other regions.</p>
       </div>
     </div>
     <div class="pain-options">
       <label class="pain-option no-pain-option">
         <input type="checkbox" name="painRegions" value="NONE" id="pain-none"<%= values.painRegions.includes('NONE') ? ' checked' : '' %>>
-        <span><strong>0 – Sem dor</strong><small>Selecione somente esta opção se não sente dor.</small></span>
+        <span><strong>0 – No pain</strong><small>Select only this option if you feel no pain.</small></span>
       </label>
       <% painRegions.forEach((region) => { %>
         <label class="pain-option">
@@ -113,26 +113,26 @@
       <% }) %>
       <label class="pain-option">
         <input type="checkbox" name="painRegions" value="OTHER" id="pain-other" data-initial-intensity="<%= values.painIntensities.OTHER || '' %>"<%= values.painRegions.includes('OTHER') ? ' checked' : '' %>>
-        <span>Outro</span>
+        <span>Other</span>
       </label>
     </div>
 
     <div id="pain-detail-panel" class="pain-detail-panel" hidden>
       <div class="pain-detail-heading">
-        <h3>Grau da dor por região</h3>
-        <p>Informe um grau de 1 a 10 para cada região selecionada.</p>
+        <h3>Pain grade by region</h3>
+        <p>Give a grade from 1 to 10 for each selected region.</p>
       </div>
       <div id="pain-intensity-fields" class="pain-intensity-fields"></div>
       <div id="other-description-field" class="other-description-field" hidden>
-        <label class="field-label" for="otherPainDescription">Descreva a outra região <span class="required">*</span></label>
-        <input id="otherPainDescription" name="otherPainDescription" class="text-control" type="text" maxlength="120" placeholder="Informe a região corporal" value="<%= values.otherPainDescription %>">
+        <label class="field-label" for="otherPainDescription">Describe the other region <span class="required">*</span></label>
+        <input id="otherPainDescription" name="otherPainDescription" class="text-control" type="text" maxlength="120" placeholder="Enter the body region" value="<%= values.otherPainDescription %>">
       </div>
     </div>
   </section>
 
   <div class="form-actions">
-    <p><span class="required">*</span> Campos obrigatórios</p>
-    <button type="submit" class="primary-button">Enviar respostas <span aria-hidden="true">→</span></button>
+    <p><span class="required">*</span> Required fields</p>
+    <button type="submit" class="primary-button">Submit answers <span aria-hidden="true">→</span></button>
   </div>
 </form>
 <% } %>

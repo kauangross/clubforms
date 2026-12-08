@@ -1,9 +1,3 @@
--- O jogador é identificado no formulário apenas pelo nome. Dois atletas ativos com o
--- mesmo nome ficariam indistinguíveis no campo de seleção, então o banco passa a impedir
--- isso (ignorando maiúsculas/minúsculas e espaços nas pontas).
--- Para homônimos reais, cadastre o nome de forma diferenciada, ex.: "Gabriel Silva (2005)".
--- Atletas desativados (ativo = FALSE) não entram na regra.
-
 DO $$
 DECLARE
     v_duplicados TEXT;

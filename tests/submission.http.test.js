@@ -1,6 +1,3 @@
-// Testa o POST /responses passando pelo parser real do Express (application/x-www-form-urlencoded),
-// do mesmo jeito que o navegador envia o formulário. A persistência é substituída por um mock,
-// então este teste não precisa de PostgreSQL.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../backend/src/app');
@@ -56,7 +53,6 @@ function mockAthletes(t) {
   ]);
 }
 
-// Valor marcado como selected dentro de <select id="...">.
 function selectedValue(html, selectId) {
   const block = html.match(new RegExp(`<select id="${selectId}"[\\s\\S]*?</select>`));
   const selected = block && block[0].match(/<option value="([^"]*)" selected>/);
@@ -130,7 +126,7 @@ test('rejeita o envio quando falta a intensidade de uma região e não grava nad
 
   assert.equal(result.status, 422);
   assert.equal(result.location, null, 'não deve redirecionar para uma página vazia');
-  assert.match(result.html, /intensidade da dor de Posterior de Coxa Direito/);
+  assert.match(result.html, /pain grade between 1 and 10 for Right Posterior Thigh/);
   assert.equal(submit.mock.callCount(), 0);
 });
 
@@ -186,21 +182,21 @@ test('lista todos os erros do envio, não só o primeiro', async (t) => {
 
   assert.equal(response.status, 422);
   assert.match(html, /<ul class="error-list">/);
-  assert.match(html, /recuperação\?\s*deve estar entre 1 e 10/);
-  assert.match(html, /Selecione uma região de dor ou a opção/);
+  assert.match(html, /Recovery must be between 1 and 10\./);
+  assert.match(html, /Select a pain region or “0 – No pain”/);
 });
 
 test('jogador inexistente devolve o formulário mantendo as demais respostas', async (t) => {
   mockAthletes(t);
   t.mock.method(responseService, 'submitResponse', async () => {
-    const error = new Error('O jogador selecionado não está disponível.');
+    const error = new Error('The selected player is not available.');
     error.code = 'ATHLETE_NOT_FOUND';
     throw error;
   });
   const result = await postForm([['painRegions', 'NONE']]);
 
   assert.equal(result.status, 422);
-  assert.match(result.html, /O jogador selecionado não está disponível/);
+  assert.match(result.html, /The selected player is not available/);
   assert.equal(selectedValue(result.html, 'athleteId'), null);
   assert.equal(selectedValue(result.html, 'recovery'), '8');
   assert.match(checkboxTag(result.html, 'NONE'), /checked/);

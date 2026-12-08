@@ -11,7 +11,7 @@ async function exportResponse(req, res, next) {
   if (!isUuid(req.params.id)) {
     return res.status(404).json({
       resourceType: 'OperationOutcome',
-      issue: [{ severity: 'error', code: 'not-found', diagnostics: 'Identificador de resposta inválido.' }]
+      issue: [{ severity: 'error', code: 'not-found', diagnostics: 'Invalid response identifier.' }]
     });
   }
   try {
@@ -19,7 +19,7 @@ async function exportResponse(req, res, next) {
     if (!response) {
       return res.status(404).json({
         resourceType: 'OperationOutcome',
-        issue: [{ severity: 'error', code: 'not-found', diagnostics: 'Resposta não encontrada ou excluída.' }]
+        issue: [{ severity: 'error', code: 'not-found', diagnostics: 'Response not found or deleted.' }]
       });
     }
 

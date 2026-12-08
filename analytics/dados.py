@@ -1,4 +1,3 @@
-"""Leitura dos dados do ClubForms no PostgreSQL (somente leitura)."""
 from __future__ import annotations
 
 import os
@@ -40,7 +39,6 @@ CONSULTA_ATLETAS = "SELECT id::text AS atleta_id, nome AS atleta FROM atleta WHE
 
 
 def ler_env(arquivo: Path) -> None:
-    """Carrega o .env do projeto sem sobrescrever variáveis já definidas (como o dotenv do Node)."""
     if not arquivo.exists():
         return
     for linha in arquivo.read_text(encoding="utf-8").splitlines():
@@ -53,24 +51,23 @@ def ler_env(arquivo: Path) -> None:
 
 
 def conectar():
-    """Abre a conexão com o mesmo DATABASE_URL e DB_SSL usados pela aplicação."""
     try:
         import psycopg
     except ImportError as erro:
         raise SystemExit(
-            "Faltam as dependências Python da análise (veja a seção 8 do README). "
-            "Com o ambiente virtual ativado, rode: pip install -r analytics/requirements.txt"
+            "Missing Python dependencies for the analysis (see README, section 8). "
+            "With the virtual environment active, run: pip install -r analytics/requirements.txt"
         ) from erro
     url = os.environ.get("DATABASE_URL")
     if not url:
-        raise SystemExit("DATABASE_URL não definido. Confira o arquivo .env na raiz do projeto.")
+        raise SystemExit("DATABASE_URL is not set. Check the .env file in the project root.")
     sslmode = "require" if os.environ.get("DB_SSL") == "true" else "disable"
     try:
         return psycopg.connect(url, sslmode=sslmode, connect_timeout=5)
     except psycopg.OperationalError as erro:
         raise SystemExit(
-            f"Não foi possível conectar ao PostgreSQL: {erro}\n"
-            "Confira DATABASE_URL no .env e se o banco está no ar (docker compose up -d --wait db)."
+            f"Could not connect to PostgreSQL: {erro}\n"
+            "Check DATABASE_URL in .env and whether the database is running (docker compose up -d --wait db)."
         ) from erro
 
 
@@ -82,11 +79,6 @@ def _consultar(conexao, sql: str, parametros: dict | None = None) -> pd.DataFram
 
 
 def carregar(conexao, inicio: date, fim: date, atleta_id: str | None = None, fuso: str = FUSO):
-    """Devolve (respostas, dores, atletas) do período [inicio, fim], em datas locais.
-
-    respostas: uma linha por envio, com uma coluna por pergunta (recovery, stress...).
-    atleta_id: quando informado, carrega só as respostas desse atleta.
-    """
     parametros = {"inicio": inicio.isoformat(), "fim": fim.isoformat(), "fuso": fuso, "atleta": atleta_id}
     longo = _consultar(conexao, CONSULTA_RESPOSTAS, parametros)
     dores = _consultar(conexao, CONSULTA_DORES, parametros)

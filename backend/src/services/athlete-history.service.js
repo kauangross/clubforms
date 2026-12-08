@@ -1,27 +1,13 @@
-// Monta os dados da página de histórico do atleta: gráficos das respostas, mapa de calor
-// da dor e recuperação semanal (calculados aqui, direto das respostas), mais os alertas
-// e as semanas em queda, que vêm da análise em Python (analytics.service.js).
 const { QUESTIONS } = require('../config/questionnaire');
 const { PAIN_REGIONS, NO_PAIN_CODE, OTHER_PAIN_CODE } = require('../config/pain-regions');
 
 const HISTORY_DAYS = 28;
 const CLUB_TIME_ZONE = 'America/Sao_Paulo';
 
-const CHART_LABELS = {
-  recovery: 'Recuperação',
-  sleep_hours: 'Horas de sono',
-  sleep_quality: 'Qualidade do sono',
-  stress: 'Estresse',
-  muscular_fatigue: 'Fadiga muscular',
-  hydration: 'Hidratação'
-};
+const RULE_ORDER = ['Intensity', 'Worsening', 'Persistence', 'Spread', 'Recurrence'];
+const STRONG_RULE = 'Intensity';
+const SPREAD_RULE = 'Spread';
 
-// Mesma ordem de gravidade da análise em Python: a mais grave primeiro.
-const RULE_ORDER = ['Intensidade', 'Piora', 'Persistência', 'Espalhamento', 'Recorrência'];
-const STRONG_RULE = 'Intensidade';
-const SPREAD_RULE = 'Espalhamento';
-
-// Tamanho dos gráficos de linha (coordenadas do viewBox do SVG).
 const CHART = { width: 320, height: 120, left: 30, right: 10, top: 10, bottom: 24 };
 const BAR_MAX_HEIGHT = 120;
 const RECOVERY_MAX = QUESTIONS.find((question) => question.code === 'recovery')?.max ?? 10;
@@ -29,7 +15,6 @@ const RECOVERY_MAX = QUESTIONS.find((question) => question.code === 'recovery')?
 const regionOrder = new Map(PAIN_REGIONS.map((region, index) => [region.code, index]));
 
 function localDate(date = new Date()) {
-  // en-CA formata como AAAA-MM-DD.
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: CLUB_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(date);
@@ -42,22 +27,23 @@ function addDays(isoDate, days) {
 }
 
 function weekStart(isoDate) {
-  const weekday = new Date(`${isoDate}T00:00:00Z`).getUTCDay(); // 0 = domingo
+  const weekday = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
   return addDays(isoDate, weekday === 0 ? -6 : 1 - weekday);
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 function shortDate(isoDate) {
-  return `${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}`;
+  return `${MONTHS[Number(isoDate.slice(5, 7)) - 1]} ${Number(isoDate.slice(8, 10))}`;
 }
 
 function formatNumber(value, decimals = 1) {
   if (Number.isInteger(value)) return String(value);
-  return value.toFixed(decimals).replace('.', ',');
+  return value.toFixed(decimals);
 }
 
-// Médias sempre com uma casa decimal (7,0 e não 7), para comparar semanas e gráficos.
 function formatMean(value) {
-  return value.toFixed(1).replace('.', ',');
+  return value.toFixed(1);
 }
 
 function round(value, decimals) {
@@ -65,7 +51,6 @@ function round(value, decimals) {
   return Math.round(value * factor) / factor;
 }
 
-// Último envio de cada dia (o atleta pode responder mais de uma vez no mesmo dia).
 function lastResponsePerDay(responses) {
   const byDay = new Map();
   for (const response of responses) byDay.set(response.day, response);
@@ -83,12 +68,12 @@ function buildIndicatorCharts(days, answered) {
     const points = answered
       .map(([day, response]) => ({ day, value: Number(response.answers[question.code]) }))
       .filter((point) => Number.isFinite(point.value))
-      .map((point) => ({ ...point, x: x(point.day), y: y(point.value), label: formatNumber(point.value) }));
+      .map((point) => ({ ...point, x: x(point.day), y: y(point.value), label: formatNumber(point.value), dayLabel: shortDate(point.day) }));
     const last = points[points.length - 1];
     const average = points.length ? points.reduce((sum, point) => sum + point.value, 0) / points.length : null;
     return {
       code: question.code,
-      label: CHART_LABELS[question.code] || question.text,
+      label: question.label,
       min: question.min,
       max: question.max,
       unit: question.code === 'sleep_hours' ? 'h' : '',
@@ -122,7 +107,7 @@ function buildPainMap(answered) {
       if (!rows.has(pain.regiao_codigo)) {
         rows.set(pain.regiao_codigo, {
           code: pain.regiao_codigo,
-          name: pain.regiao_codigo === OTHER_PAIN_CODE ? 'Outro' : pain.region_name,
+          name: pain.regiao_codigo === OTHER_PAIN_CODE ? 'Other' : pain.region_name,
           cells: columns.map(() => null)
         });
       }
@@ -159,14 +144,13 @@ function buildRecoveryWeeks(startDate, endDate, answered, dropWeeks) {
       height: mean === null ? 0 : Math.round((mean / RECOVERY_MAX) * BAR_MAX_HEIGHT),
       drop: Boolean(drop && values.length),
       note: drop && values.length
-        ? `Semana de ${shortDate(start)}: média ${formatMean(drop.media)}, abaixo do normal do atleta (${formatMean(drop.referencia)}).`
+        ? `Week of ${shortDate(start)}: average ${formatMean(drop.media)}, below the athlete's usual level (${formatMean(drop.referencia)}).`
         : null
     });
   }
   return weeks;
 }
 
-// Uma linha por região, juntando as regras que dispararam para ela; espalhamento fica à parte.
 function groupAlerts(alerts) {
   const groups = new Map();
   for (const alert of alerts || []) {
@@ -191,7 +175,7 @@ function buildHistory({ responses, endDate, analysis, days = HISTORY_DAYS }) {
   const startDate = addDays(endDate, -(days - 1));
   const calendar = Array.from({ length: days }, (_, index) => addDays(startDate, index));
   const answered = lastResponsePerDay(responses).filter(([day]) => day >= startDate && day <= endDate);
-  const safeAnalysis = analysis || { available: false, message: 'Análise não executada.', alerts: [], dropWeeks: [] };
+  const safeAnalysis = analysis || { available: false, message: 'Analysis not run.', alerts: [], dropWeeks: [] };
 
   return {
     period: { start: shortDate(startDate), end: shortDate(endDate), days },

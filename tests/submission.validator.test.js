@@ -31,7 +31,7 @@ test('rejeita Sem dor combinado com uma região corporal', () => {
     painRegions: ['NONE', '1']
   });
   assert.equal(result.valid, false);
-  assert.ok(result.errors.some((message) => message.includes('não pode ser combinada')));
+  assert.ok(result.errors.some((message) => message.includes('cannot be combined')));
 });
 
 test('exige uma intensidade para cada região selecionada', () => {
@@ -51,7 +51,7 @@ test('valida descrição e intensidade para Outro', () => {
     painIntensity_OTHER: '5'
   });
   assert.equal(missingDescription.valid, false);
-  assert.ok(missingDescription.errors.some((message) => message.includes('Descreva')));
+  assert.ok(missingDescription.errors.some((message) => message.includes('Describe the region')));
 
   const validOther = validateSubmission({
     ...validAnswers,

@@ -1,12 +1,3 @@
-"""Análise de um atleta para a página de histórico do painel (Python + Pandas).
-
-O servidor Node chama este script ao abrir /admin/atletas/:id e recebe um JSON com:
-- alertas: as cinco regras de dor nos últimos 14 dias (sinais.py);
-- semanas_em_queda: semanas com recuperação bem abaixo do normal do atleta (recuperacao.py).
-
-Uso manual (na raiz do projeto, com o ambiente virtual ativado):
-    python3 analytics/historico.py --atleta <uuid> [--data AAAA-MM-DD]
-"""
 from __future__ import annotations
 
 import argparse
@@ -22,16 +13,16 @@ try:
     from dados import FUSO, carregar, conectar, ler_env
     from recuperacao import recuperacao_semanal
     from sinais import Parametros, calcular_sinais, respostas_do_dia
-except ImportError as erro:  # Python sem as dependências instaladas
+except ImportError as erro:
     print(
-        f"Faltam as dependências Python da análise ({erro.name}). "
-        "Com o ambiente virtual ativado, rode: pip install -r analytics/requirements.txt",
+        f"Missing Python dependencies for the analysis ({erro.name}). "
+        "With the virtual environment active, run: pip install -r analytics/requirements.txt",
         file=sys.stderr,
     )
     sys.exit(3)
 
 RAIZ = Path(__file__).resolve().parents[1]
-SEMANAS = 5  # semanas avaliadas para a recuperação (cobre as 4 semanas da página)
+SEMANAS = 5
 
 
 def _data_iso(valor) -> str:
@@ -39,17 +30,14 @@ def _data_iso(valor) -> str:
 
 
 def _numero(valor):
-    """Número para o JSON; NaN vira null (JSON não aceita NaN)."""
     return None if pd.isna(valor) else round(float(valor), 2)
 
 
 def _texto(valor):
-    """Texto para o JSON. No Pandas 3, um campo vazio (ex.: a região do espalhamento) vira NaN."""
     return None if valor is None or (not isinstance(valor, str) and pd.isna(valor)) else str(valor)
 
 
 def montar_resumo(respostas, dores, atleta_id: str, data_ref, params: Parametros = Parametros(), semanas: int = SEMANAS) -> dict:
-    """Resultado da análise de um atleta, pronto para virar JSON."""
     alertas = calcular_sinais(respostas, dores, data_ref, params)
     alertas = alertas[alertas["atleta_id"] == atleta_id]
     dias = respostas_do_dia(respostas)
@@ -84,12 +72,10 @@ def main(argv=None) -> int:
     try:
         data_ref = date.fromisoformat(args.data) if args.data else datetime.now(ZoneInfo(FUSO)).date()
     except ValueError:
-        print("Data inválida. Use o formato AAAA-MM-DD.", file=sys.stderr)
+        print("Invalid date. Use the format YYYY-MM-DD.", file=sys.stderr)
         return 2
 
     params = Parametros()
-    # Histórico extra para as regras olharem respostas anteriores à janela
-    # e para a linha de base da recuperação.
     dias_historico = max(params.janela_dias + params.regiao_nova_dias + 7, 7 * SEMANAS + 28)
     ler_env(RAIZ / ".env")
     with conectar() as conexao:

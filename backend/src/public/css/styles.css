@@ -170,7 +170,6 @@ h3 { color: var(--navy); }
   .site-footer { padding-right: 18px; padding-left: 18px; }
 }
 
-/* Histórico do atleta */
 .heading-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .alert.warning { margin: 0; color: #7a4b05; background: #fff7e8; border: 1px solid #f1dfb8; }
 .history-card { overflow: visible; }

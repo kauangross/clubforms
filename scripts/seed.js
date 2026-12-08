@@ -1,13 +1,9 @@
 require('dotenv').config();
 const fs = require('node:fs/promises');
 const path = require('node:path');
-// Mesma conexão da aplicação: respeita DATABASE_URL e DB_SSL do .env.
 const pool = require('../backend/src/config/database');
 
-// Catálogo de regiões corporais: obrigatório em qualquer ambiente
-// (sem ele nenhum envio do formulário pode ser gravado).
 const CATALOG_SEEDS = ['001_body_regions.sql'];
-// Atletas fictícios: somente para demonstração/desenvolvimento.
 const DEMO_SEEDS = ['002_demo_athletes.sql'];
 
 async function applySeeds(filenames) {

@@ -13,22 +13,22 @@ function validateSubmission(body) {
   const errors = [];
   const athleteId = String(body.athleteId || '').trim();
   if (!isUuid(athleteId)) {
-    errors.push('Selecione um jogador válido.');
+    errors.push('Select a valid player.');
   }
 
   const answers = {};
   for (const question of QUESTIONS) {
     const value = parseNumeric(body[question.code]);
     if (!Number.isFinite(value) || value < question.min || value > question.max) {
-      errors.push(`${question.text} deve estar entre ${question.min} e ${question.max}.`);
+      errors.push(`${question.label} must be between ${question.min} and ${question.max}.`);
       continue;
     }
     if (question.type === 'integer' && !Number.isInteger(value)) {
-      errors.push(`${question.text} deve ser um número inteiro.`);
+      errors.push(`${question.label} must be a whole number.`);
       continue;
     }
     if (question.type === 'decimal' && Math.abs(value * 10 - Math.round(value * 10)) > 1e-8) {
-      errors.push(`${question.text} deve ter no máximo uma casa decimal.`);
+      errors.push(`${question.label} must have at most one decimal place.`);
       continue;
     }
     answers[question.code] = value;
@@ -39,12 +39,12 @@ function validateSubmission(body) {
   selectedRegions = [...new Set(selectedRegions.map((value) => String(value)))];
 
   if (selectedRegions.length === 0) {
-    errors.push('Selecione uma região de dor ou a opção “0 – Sem dor”.');
+    errors.push('Select a pain region or “0 – No pain”.');
   }
 
   const hasNoPain = selectedRegions.includes(NO_PAIN_CODE);
   if (hasNoPain && selectedRegions.length > 1) {
-    errors.push('A opção “0 – Sem dor” não pode ser combinada com outras regiões.');
+    errors.push('“0 – No pain” cannot be combined with other regions.');
   }
 
   const pains = [];
@@ -53,7 +53,7 @@ function validateSubmission(body) {
   } else {
     for (const regionCode of selectedRegions) {
       if (regionCode !== OTHER_PAIN_CODE && !VALID_REGION_CODES.has(regionCode)) {
-        errors.push('Foi selecionada uma região corporal inválida.');
+        errors.push('An invalid body region was selected.');
         continue;
       }
 
@@ -65,10 +65,10 @@ function validateSubmission(body) {
         || intensity > PAIN_QUESTION.intensityMax
       ) {
         const regionName = regionCode === OTHER_PAIN_CODE
-          ? 'Outra região'
+          ? 'the other region'
           : PAIN_REGIONS.find((region) => region.code === regionCode)?.name || regionCode;
         errors.push(
-          `Informe a intensidade da dor de ${regionName} entre ${PAIN_QUESTION.intensityMin} e ${PAIN_QUESTION.intensityMax}.`
+          `Give a pain grade between ${PAIN_QUESTION.intensityMin} and ${PAIN_QUESTION.intensityMax} for ${regionName}.`
         );
         continue;
       }
@@ -78,11 +78,11 @@ function validateSubmission(body) {
         : null;
 
       if (regionCode === OTHER_PAIN_CODE && !otherDescription) {
-        errors.push('Descreva a região selecionada em “Outro”.');
+        errors.push('Describe the region selected in “Other”.');
         continue;
       }
       if (regionCode === OTHER_PAIN_CODE && otherDescription.length > PAIN_QUESTION.otherDescriptionMaxLength) {
-        errors.push(`A descrição da outra região deve ter no máximo ${PAIN_QUESTION.otherDescriptionMaxLength} caracteres.`);
+        errors.push(`The description of the other region must have at most ${PAIN_QUESTION.otherDescriptionMaxLength} characters.`);
         continue;
       }
 
@@ -103,13 +103,10 @@ function firstText(value) {
   return typeof single === 'string' ? single.trim() : '';
 }
 
-// Extrai do corpo enviado os valores digitados pelo jogador, em formato seguro para
-// repreencher o formulário quando a validação falha. Não valida nada.
 function extractFormValues(body = {}) {
   const answers = {};
   for (const question of QUESTIONS) {
     const value = firstText(body[question.code]);
-    // input type="number" só aceita ponto como separador decimal.
     answers[question.code] = question.type === 'decimal' ? value.replace(',', '.') : value;
   }
 

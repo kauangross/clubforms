@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,13 +9,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="ClubForms - página inicial">
+    <a class="brand" href="/" aria-label="ClubForms - home">
       <span class="brand-mark">C</span>
       <span>ClubForms</span>
     </a>
-    <nav class="main-nav" aria-label="Navegação principal">
-      <a href="/" class="nav-link <%= currentPage === 'form' ? 'active' : '' %>">Formulário</a>
-      <a href="/admin" class="nav-link <%= currentPage === 'admin' ? 'active' : '' %>">Painel do staff</a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/" class="nav-link <%= currentPage === 'form' ? 'active' : '' %>">Form</a>
+      <a href="/admin" class="nav-link <%= currentPage === 'admin' ? 'active' : '' %>">Staff panel</a>
     </nav>
   </header>
   <main class="container">

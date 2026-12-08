@@ -16,8 +16,8 @@ const response = {
     hydration: 7
   },
   pains: [
-    { regiao_codigo: '1', region_name: 'Anterior de Coxa Direito', intensidade: 5, descricao_outro: null },
-    { regiao_codigo: 'OTHER', region_name: 'Outro', intensidade: 3, descricao_outro: 'Região de exemplo' }
+    { regiao_codigo: '1', region_name: 'Right Anterior Thigh', intensidade: 5, descricao_outro: null },
+    { regiao_codigo: 'OTHER', region_name: 'Other', intensidade: 3, descricao_outro: 'Example region' }
   ]
 };
 
@@ -97,7 +97,6 @@ test('uuidV5 segue o padrão (vetor de referência)', () => {
   );
 });
 
-// ---- Coerência do Questionnaire com a validação do envio e com as Observations ----
 const { QUESTIONS, PAIN_QUESTION } = require('../backend/src/config/questionnaire');
 const { derivedResourceId } = require('../backend/src/services/fhir/ids');
 
@@ -202,7 +201,7 @@ test('todas as Observations usam valueQuantity com unidade UCUM', () => {
 test('"0 – Sem dor" vira grau 0 sem bodySite, e a resposta não tem grau', () => {
   const noPain = {
     ...response,
-    pains: [{ regiao_codigo: 'NONE', region_name: '0 – Sem dor', intensidade: null, descricao_outro: null }]
+    pains: [{ regiao_codigo: 'NONE', region_name: '0 – No pain', intensidade: null, descricao_outro: null }]
   };
   const bundle = buildFhirBundle(noPain);
   const painObservations = resourcesOf(bundle, 'Observation')
@@ -216,18 +215,17 @@ test('"0 – Sem dor" vira grau 0 sem bodySite, e a resposta não tem grau', () 
 });
 
 test('ids do Bundle e das Observations continuam os mesmos das exportações anteriores', () => {
-  // Valores gerados pela versão anterior do exportador para esta mesma resposta.
   const bundle = buildFhirBundle(response);
   assert.equal(bundle.id, '2260b26f-3b2b-5353-97a1-aa320e5fc04f');
   assert.deepEqual(resourcesOf(bundle, 'Observation').map((observation) => observation.id), [
-    '676ddc3d-3821-57be-9e12-fdbce2fc75f8', // recovery
-    '2b6805a9-5392-5912-9cfa-bf56125bc3b5', // sleep-hours
-    '53085e7b-6d5e-5810-9dcf-f640a29fa44b', // sleep-quality
-    '950e29cd-14a7-572f-915e-1fb096a50cec', // stress
-    '9cc10f44-6ab7-5ad7-b246-8730adf13d28', // muscular-fatigue
-    '532d4c08-e7f2-5e15-9ec6-822a5cb34bf5', // hydration
-    '77b300ab-0e68-5bd3-9c99-b1e61c27df41', // dor, região 1
-    '90d6d623-6147-5dd4-857d-8b783412e321' // dor, Outro
+    '676ddc3d-3821-57be-9e12-fdbce2fc75f8',
+    '2b6805a9-5392-5912-9cfa-bf56125bc3b5',
+    '53085e7b-6d5e-5810-9dcf-f640a29fa44b',
+    '950e29cd-14a7-572f-915e-1fb096a50cec',
+    '9cc10f44-6ab7-5ad7-b246-8730adf13d28',
+    '532d4c08-e7f2-5e15-9ec6-822a5cb34bf5',
+    '77b300ab-0e68-5bd3-9c99-b1e61c27df41',
+    '90d6d623-6147-5dd4-857d-8b783412e321'
   ]);
   assert.equal(
     resourcesOf(bundle, 'Observation')[0].id,

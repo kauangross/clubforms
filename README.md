@@ -135,7 +135,7 @@ Ao iniciar, o servidor confere se as tabelas existem e se o catálogo de regiõe
 
 Os scripts de banco usam a mesma conexão da aplicação, inclusive `DB_SSL=true` para bancos que exigem SSL.
 
-O seed de demonstração inclui cinco nomes fictícios (`Atleta Demonstração 01`, etc.) para permitir testar o formulário. Eles não representam atletas reais. Para cadastrar atletas manualmente, abra o terminal SQL (`docker compose exec db psql -U clubforms -d clubforms`) e execute:
+O seed de demonstração inclui cinco nomes fictícios (`Demo Athlete 01`, etc.) para permitir testar o formulário. Eles não representam atletas reais. Para cadastrar atletas manualmente, abra o terminal SQL (`docker compose exec db psql -U clubforms -d clubforms`) e execute:
 
 ```sql
 INSERT INTO atleta (nome) VALUES
@@ -159,6 +159,8 @@ No formulário, os atletas aparecem em ordem alfabética. Como o jogador se iden
 8. **Histórico do atleta (`GET /admin/atletas/:id`)**: gráficos das respostas das últimas 4 semanas e alertas de dor (seção 8).
 
 Não existe rota de edição de resposta.
+
+**Idioma:** toda a interface está em inglês: páginas, perguntas, mensagens de erro, nomes das regiões do corpo (vindos do banco), alertas da análise em Python e o texto do FHIR exportado. Datas aparecem no formato `Dec 7, 2026`. Em um banco criado antes dessa mudança, rode `npm run db:seed:demo` (ou `npm run db:seed:history`) uma vez: o seed troca os nomes das regiões e renomeia os atletas de demonstração antigos para `Demo Athlete 01`…`05`, mantendo as respostas deles.
 
 ## 5. Formulário de bem-estar
 
@@ -372,13 +374,13 @@ Para conferir a análise de um atleta sem abrir a página: `python3 analytics/hi
 
 | Atleta | Cenário | Alertas esperados |
 |---|---|---|
-| Atleta Demonstração 01 | Panturrilha direita em 5 respostas seguidas e piorando; recuperação em queda | Persistência, piora, recorrência e semana em destaque |
-| Atleta Demonstração 02 | Lombar que vai e volta; grau 8 no adutor esquerdo | Recorrência e intensidade |
-| Atleta Demonstração 03 | Duas regiões novas em respostas seguidas | Espalhamento |
-| Atleta Demonstração 04 | Dores leves e isoladas | Nenhum |
-| Atleta Demonstração 05 | Sem dor | Nenhum |
+| Demo Athlete 01 | Panturrilha direita em 5 respostas seguidas e piorando; recuperação em queda | Persistência, piora, recorrência e semana em destaque |
+| Demo Athlete 02 | Lombar que vai e volta; grau 8 no adutor esquerdo | Recorrência e intensidade |
+| Demo Athlete 03 | Duas regiões novas em respostas seguidas | Espalhamento |
+| Demo Athlete 04 | Dores leves e isoladas | Nenhum |
+| Demo Athlete 05 | Sem dor | Nenhum |
 
-Para mostrar o fluxo ao vivo, envie o formulário de hoje para "Atleta Demonstração 05" marcando uma região com grau 7 ou mais e abra o histórico dele: aparece um alerta de intensidade com a data de hoje.
+Para mostrar o fluxo ao vivo, envie o formulário de hoje para "Demo Athlete 05" marcando uma região com grau 7 ou mais e abra o histórico dele: aparece um alerta de intensidade com a data de hoje.
 
 Rodar o comando de novo substitui só as respostas criadas por ele; as enviadas pelo formulário continuam no banco. O script não roda com `NODE_ENV=production`.
 

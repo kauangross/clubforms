@@ -2,9 +2,6 @@ const { validateSubmission, extractFormValues } = require('../validators/submiss
 const responseService = require('../services/response.service');
 const { renderForm } = require('./page.controller');
 
-// Quando o envio é recusado, o formulário é devolvido (HTTP 422) com tudo o que o
-// jogador preencheu e com a lista completa de erros, em vez de redirecionar para
-// uma página vazia.
 function renderFormWithErrors(req, res, errors, overrides = {}) {
   return renderForm(res, {
     status: 422,
