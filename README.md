@@ -1,468 +1,468 @@
-# ClubForms — base do MVP
+# ClubForms — MVP base
 
-Primeira base executável do ClubForms: formulário de bem-estar do atleta, armazenamento no PostgreSQL, painel do staff, consulta somente leitura, exclusão lógica, exportação individual em FHIR R4 e histórico do atleta com gráficos e alertas de dor (Python + Pandas).
+First working version of ClubForms: athlete wellness form, storage in PostgreSQL, staff panel, read-only details, soft delete, per-response export in FHIR R4, and an athlete history page with charts and pain alerts (Python + Pandas).
 
-> **Importante:** esta versão é uma base de desenvolvimento. Não há autenticação nem autorização no painel. Use somente dados fictícios e ambiente local isolado. Não coloque dados reais de saúde nesta versão.
+> **Important:** this version is a development base. The panel has no authentication or authorization. Use only fictional data in an isolated local environment. Do not enter real health data in this version.
 
 ## 1. Stack
 
-- Node.js 22 ou superior
+- Node.js 22 or later
 - Express 4
-- EJS, HTML, CSS e JavaScript
+- EJS, HTML, CSS and JavaScript
 - PostgreSQL 17
-- `pg` para acesso ao banco
-- Exportação JSON FHIR R4 construída a partir dos dados persistidos
-- Python 3.9 ou superior com Pandas e psycopg, para os alertas de dor (`analytics/`)
+- `pg` for database access
+- FHIR R4 JSON export built from the stored data
+- Python 3.9 or later with Pandas and psycopg, for the pain alerts (`analytics/`)
 
-## 2. Requisitos locais
+## 2. Local requirements
 
-- **Node.js 22 ou superior** (confira com `node -v`). No macOS: `brew install node@22` ou o instalador de nodejs.org.
-- **npm** (vem com o Node.js).
-- **Python 3.9 ou superior**, para os alertas de dor do histórico do atleta (confira com `python3 --version`). No macOS: `brew install python` ou o instalador de python.org.
-- **Docker Desktop** instalado e **aberto**. O banco PostgreSQL roda dentro dele; não é preciso instalar o PostgreSQL na máquina.
+- **Node.js 22 or later** (check with `node -v`). On macOS: `brew install node@22` or the installer from nodejs.org.
+- **npm** (comes with Node.js).
+- **Python 3.9 or later**, for the pain alerts on the athlete history page (check with `python3 --version`). On macOS: `brew install python` or the installer from python.org.
+- **Docker Desktop** installed and **running**. The PostgreSQL database runs inside it; you don't need to install PostgreSQL on your machine.
 
-## 3. Como rodar
+## 3. How to run
 
-O projeto tem duas partes que rodam separadas:
+The project has two parts that run separately:
 
-| Parte | Onde roda | Como sobe |
+| Part | Where it runs | How to start it |
 |---|---|---|
-| Banco PostgreSQL 17 | Container `clubforms-db` no Docker | `docker compose up -d --wait db` |
-| Aplicação (Node/Express) | Terminal | `npm run dev` |
+| PostgreSQL 17 database | `clubforms-db` container in Docker | `docker compose up -d --wait db` |
+| Application (Node/Express) | Terminal | `npm run dev` |
 
-**O `npm run dev` não sobe o banco.** O banco precisa estar no ar antes; veja a seção 3.3.
+**`npm run dev` does not start the database.** The database must already be running; see section 3.3.
 
-### 3.1 Primeira vez
+### 3.1 First time
 
-Com o Docker Desktop aberto:
+With Docker Desktop running:
 
 ```bash
 git clone https://github.com/kauangross/clubforms.git
 cd clubforms
-cp .env.example .env              # cria a configuração local
-npm ci                            # instala as dependências exatas do package-lock.json
-docker compose up -d --wait db    # baixa a imagem e sobe o banco (espera ficar pronto)
-npm run db:migrate                # cria as tabelas
-npm run db:seed:demo              # catálogo de regiões + 5 atletas fictícios
-npm run dev                       # inicia a aplicação
+cp .env.example .env              # creates the local configuration
+npm ci                            # installs the exact dependencies from package-lock.json
+docker compose up -d --wait db    # pulls the image and starts the database (waits until it is ready)
+npm run db:migrate                # creates the tables
+npm run db:seed:demo              # body region catalogue + 5 fictional athletes
+npm run dev                       # starts the application
 ```
 
-Abra:
+Open:
 
-- Formulário: http://localhost:3000
-- Painel do staff: http://localhost:3000/admin
+- Form: http://localhost:3000
+- Staff panel: http://localhost:3000/admin
 
-Quando aparecer `ClubForms disponível em http://localhost:3000` no terminal, a aplicação está pronta. Com `npm run dev`, ela reinicia sozinha quando um arquivo `.js` é salvo.
+When `ClubForms disponível em http://localhost:3000` appears in the terminal, the application is ready. With `npm run dev`, it restarts automatically whenever a `.js` file is saved.
 
-### 3.2 No dia a dia
+### 3.2 Day to day
 
 ```bash
-docker compose up -d --wait db    # garante que o banco está no ar (se já estiver, não faz nada)
+docker compose up -d --wait db    # makes sure the database is running (does nothing if it already is)
 npm run dev
 ```
 
-Depois de um `git pull` com mudanças da equipe, rode também:
+After a `git pull` with changes from the team, also run:
 
 ```bash
-npm ci                 # se o package-lock.json mudou
-npm run db:migrate     # aplica migrações novas; as já aplicadas são ignoradas
+npm ci                 # if package-lock.json changed
+npm run db:migrate     # applies new migrations; ones already applied are skipped
 ```
 
-### 3.3 O banco sobe sozinho?
+### 3.3 Does the database start on its own?
 
-Em parte. O container está configurado com `restart: unless-stopped`:
+Partly. The container is set to `restart: unless-stopped`:
 
-- Depois de criado pela primeira vez, o banco **volta sozinho** sempre que o Docker Desktop é aberto, inclusive após reiniciar o computador.
-- O banco **não volta sozinho** se o Docker Desktop estiver fechado ou se você o parou com `docker compose stop`.
-- Rodar `docker compose up -d --wait db` antes do `npm run dev` é sempre seguro: se o banco já estiver no ar, o comando não faz nada.
+- After it is created the first time, the database **comes back on its own** whenever Docker Desktop is opened, including after a computer restart.
+- The database **does not come back on its own** if Docker Desktop is closed or if you stopped it with `docker compose stop`.
+- Running `docker compose up -d --wait db` before `npm run dev` is always safe: if the database is already running, the command does nothing.
 
-Para ver se o banco está no ar:
+To check whether the database is running:
 
 ```bash
-docker compose ps      # STATUS deve mostrar "healthy"
+docker compose ps      # STATUS should show "healthy"
 ```
 
-### 3.4 Parar, reiniciar e zerar
+### 3.4 Stop, restart and reset
 
-| Ação | Comando | Os dados continuam? |
+| Action | Command | Is the data kept? |
 |---|---|---|
-| Parar a aplicação | `Ctrl + C` no terminal do `npm run dev` | Sim |
-| Parar o banco | `docker compose stop` | Sim |
-| Remover o container do banco | `docker compose down` | Sim (ficam no volume) |
-| **Apagar o banco inteiro** e começar do zero | `docker compose down -v` | **Não**: apaga todas as respostas e atletas |
+| Stop the application | `Ctrl + C` in the `npm run dev` terminal | Yes |
+| Stop the database | `docker compose stop` | Yes |
+| Remove the database container | `docker compose down` | Yes (kept in the volume) |
+| **Delete the whole database** and start over | `docker compose down -v` | **No**: deletes every response and athlete |
 
-Depois de apagar com `down -v`, repita `docker compose up -d --wait db`, `npm run db:migrate` e `npm run db:seed:demo`.
+After deleting with `down -v`, run `docker compose up -d --wait db`, `npm run db:migrate` and `npm run db:seed:demo` again.
 
-Para abrir um terminal SQL no banco (não precisa do PostgreSQL instalado no Mac):
+To open an SQL terminal in the database (no need to install PostgreSQL on the Mac):
 
 ```bash
 docker compose exec db psql -U clubforms -d clubforms
 ```
 
-### 3.5 Porta do banco: 5433
+### 3.5 Database port: 5433
 
-O banco do Docker fica na porta **5433** do computador (dentro do container ele continua na 5432). Assim ele não conflita com outro PostgreSQL que já esteja instalado na máquina na porta padrão 5432, por exemplo via Homebrew ou Postgres.app.
+The Docker database uses port **5433** on the computer (inside the container it is still 5432). This way it does not conflict with another PostgreSQL already installed on the default port 5432, for example through Homebrew or Postgres.app.
 
-A porta aparece em dois lugares, que precisam bater:
+The port appears in two places, which must match:
 
 - `docker-compose.yml`: `"5433:5432"`
 - `.env`: `DATABASE_URL=postgres://clubforms:clubforms_dev@localhost:5433/clubforms`
 
-### 3.6 Problemas comuns
+### 3.6 Common problems
 
-| Mensagem | Causa | O que fazer |
+| Message | Cause | What to do |
 |---|---|---|
-| `ports are not available ... address already in use` | Outro programa já usa a porta do banco | Veja qual é com `lsof -nP -iTCP:5433 -sTCP:LISTEN`; pare-o ou troque a porta nos dois lugares da seção 3.5 |
-| `password authentication failed for user "clubforms"` | A `DATABASE_URL` aponta para outro PostgreSQL (em geral a porta errada no `.env`) | Confira se a porta do `.env` é a mesma do `docker-compose.yml` |
-| `connect ECONNREFUSED` | O banco não está no ar | Abra o Docker Desktop e rode `docker compose up -d --wait db` |
-| `Cannot connect to the Docker daemon` | Docker Desktop fechado | Abra o Docker Desktop e espere ele iniciar |
-| `As tabelas do ClubForms não existem neste banco` | Migrações não aplicadas | `npm run db:migrate` |
-| `Catálogo de regiões corporais incompleto` | Catálogo de regiões não carregado | `npm run db:seed` |
-| `Nenhum jogador cadastrado` na tela | Não há atletas no banco | `npm run db:seed:demo` ou cadastre atletas (seção 3.7) |
-| `app crashed` no nodemon depois de corrigir o `.env` | O nodemon não recarrega o `.env` | Pare com `Ctrl + C` e rode `npm run dev` de novo |
+| `ports are not available ... address already in use` | Another program is already using the database port | Find it with `lsof -nP -iTCP:5433 -sTCP:LISTEN`; stop it or change the port in both places from section 3.5 |
+| `password authentication failed for user "clubforms"` | `DATABASE_URL` points to another PostgreSQL (usually the wrong port in `.env`) | Check that the port in `.env` matches `docker-compose.yml` |
+| `connect ECONNREFUSED` | The database is not running | Open Docker Desktop and run `docker compose up -d --wait db` |
+| `Cannot connect to the Docker daemon` | Docker Desktop is closed | Open Docker Desktop and wait for it to start |
+| `As tabelas do ClubForms não existem neste banco` | Migrations not applied | `npm run db:migrate` |
+| `Catálogo de regiões corporais incompleto` | Body region catalogue not loaded | `npm run db:seed` |
+| `No players registered` on the form | There are no athletes in the database | `npm run db:seed:demo` or register athletes (section 3.7) |
+| `app crashed` in nodemon after fixing `.env` | nodemon does not reload `.env` | Stop with `Ctrl + C` and run `npm run dev` again |
 
-### 3.7 Carga inicial e cadastro de atletas
+### 3.7 Initial data and registering athletes
 
-Há dois comandos de carga inicial:
+There are three seed commands:
 
-| Comando | O que carrega | Quando usar |
+| Command | What it loads | When to use it |
 |---|---|---|
-| `npm run db:seed` | Somente o catálogo de regiões corporais (obrigatório) | Qualquer ambiente, inclusive com atletas reais |
-| `npm run db:seed:demo` | Catálogo + cinco atletas fictícios | Desenvolvimento e demonstração |
-| `npm run db:seed:history` | Catálogo, atletas fictícios e 4 semanas de respostas fictícias | Demonstração do histórico do atleta (seção 8.3) |
+| `npm run db:seed` | Only the body region catalogue (required) | Any environment, including one with real athletes |
+| `npm run db:seed:demo` | Catalogue + five fictional athletes | Development and demonstration |
+| `npm run db:seed:history` | Catalogue, fictional athletes and 4 weeks of fictional responses | Demonstrating the athlete history (section 8.3) |
 
-Ao iniciar, o servidor confere se as tabelas existem e se o catálogo de regiões está completo. Se faltar algo, ele não sobe e indica o comando a executar (`npm run db:migrate` ou `npm run db:seed`).
+On startup, the server checks that the tables exist and that the region catalogue is complete. If something is missing, it does not start and shows the command to run (`npm run db:migrate` or `npm run db:seed`).
 
-Os scripts de banco usam a mesma conexão da aplicação, inclusive `DB_SSL=true` para bancos que exigem SSL.
+The database scripts use the same connection as the application, including `DB_SSL=true` for databases that require SSL.
 
-O seed de demonstração inclui cinco nomes fictícios (`Demo Athlete 01`, etc.) para permitir testar o formulário. Eles não representam atletas reais. Para cadastrar atletas manualmente, abra o terminal SQL (`docker compose exec db psql -U clubforms -d clubforms`) e execute:
+The demo seed includes five fictional names (`Demo Athlete 01`, etc.) so the form can be tested. They do not represent real athletes. To register athletes manually, open the SQL terminal (`docker compose exec db psql -U clubforms -d clubforms`) and run:
 
 ```sql
 INSERT INTO atleta (nome) VALUES
-  ('Nome do Jogador 1'),
-  ('Nome do Jogador 2');
+  ('Player Name 1'),
+  ('Player Name 2');
 ```
 
-Não execute os exemplos de demonstração em uma base com dados reais sem revisar os seeds.
+Do not run the demo examples on a database with real data without reviewing the seeds.
 
-No formulário, os atletas aparecem em ordem alfabética. Como o jogador se identifica apenas pelo nome, o banco não aceita dois atletas **ativos** com o mesmo nome (ignorando maiúsculas/minúsculas e espaços nas pontas). Para homônimos, diferencie o nome cadastrado, por exemplo `Gabriel Silva (2005)`.
+On the form, athletes are listed in alphabetical order. Since a player identifies himself only by name, the database does not accept two **active** athletes with the same name (ignoring upper/lower case and leading/trailing spaces). For players with the same name, make the registered name different, for example `Gabriel Silva (2005)`.
 
-## 4. Fluxos implementados
+## 4. Implemented flows
 
-1. **Formulário (`GET /`)**: seleção do jogador, data exibida no navegador, indicadores de bem-estar e dor localizada.
-2. **Envio (`POST /responses`)**: validação no servidor e gravação da submissão e respostas em uma única transação. Se o envio for recusado, o formulário volta (HTTP 422) com tudo o que foi preenchido, incluindo os graus de dor, e com a lista completa de erros.
-3. **Painel do staff (`GET /admin`)**: lista todos os envios ativos, sem filtros, paginação ou ordenação definida.
-4. **Detalhes (`GET /admin/responses/:id`)**: mostra o nome, a data/hora e as respostas em modo somente leitura.
-5. **Exclusão lógica (`POST /admin/responses/:id/delete`)**: preenche `deleted_at`; os dados e itens relacionados permanecem no banco.
-6. **FHIR (`GET /api/fhir/export/:id`)**: baixa um Bundle individual. Respostas excluídas não podem ser exportadas por esta rota.
-7. **Questionnaire FHIR (`GET /api/fhir/questionnaire`)**: disponibiliza a definição do questionário.
-8. **Histórico do atleta (`GET /admin/atletas/:id`)**: gráficos das respostas das últimas 4 semanas e alertas de dor (seção 8).
+1. **Form (`GET /`)**: player selection, date shown in the browser, wellness indicators and localized pain.
+2. **Submission (`POST /responses`)**: server-side validation, then the submission and its answers are saved in a single transaction. If the submission is rejected, the form comes back (HTTP 422) with everything that was filled in, including the pain grades, and with the full list of errors.
+3. **Staff panel (`GET /admin`)**: lists every active submission, with no filters, pagination or defined sorting.
+4. **Details (`GET /admin/responses/:id`)**: shows the name, the date/time and the answers, read only.
+5. **Soft delete (`POST /admin/responses/:id/delete`)**: fills in `deleted_at`; the data and related items stay in the database.
+6. **FHIR (`GET /api/fhir/export/:id`)**: downloads a single Bundle. Deleted responses cannot be exported through this route.
+7. **FHIR Questionnaire (`GET /api/fhir/questionnaire`)**: returns the questionnaire definition.
+8. **Athlete history (`GET /admin/atletas/:id`)**: charts of the last 4 weeks of answers and pain alerts (section 8).
 
-Não existe rota de edição de resposta.
+There is no route for editing a response.
 
-**Idioma:** toda a interface está em inglês: páginas, perguntas, mensagens de erro, nomes das regiões do corpo (vindos do banco), alertas da análise em Python e o texto do FHIR exportado. Datas aparecem no formato `Dec 7, 2026`. Em um banco criado antes dessa mudança, rode `npm run db:seed:demo` (ou `npm run db:seed:history`) uma vez: o seed troca os nomes das regiões e renomeia os atletas de demonstração antigos para `Demo Athlete 01`…`05`, mantendo as respostas deles.
+**Language:** the whole interface is in English: pages, questions, error messages, body region names (which come from the database), the Python analysis alerts and the text of the exported FHIR. Dates appear in the `Dec 7, 2026` format. On a database created before this change, run `npm run db:seed:demo` (or `npm run db:seed:history`) once: the seed updates the region names and renames the old demo athletes to `Demo Athlete 01`…`05`, keeping their responses.
 
-## 5. Formulário de bem-estar
+## 5. Wellness form
 
-A primeira versão usa as perguntas e escalas descritas no documento base do projeto:
+The first version uses the questions and scales described in the project's base document:
 
-| Pergunta | Tipo / escala usada nesta base |
+| Question | Type / scale used in this base |
 |---|---|
-| Como está sua recuperação? | Inteiro, 1–10 |
-| Quantas horas você dormiu na última noite? | Número decimal, 1–10, aceita casas decimais (ex.: 5,5) |
-| Qual a qualidade do seu sono? | Inteiro, 1–7 |
-| Qual seu nível de estresse hoje? | Inteiro, 1–7 |
-| Qual seu nível de fadiga muscular? | Inteiro, 1–7 |
-| Qual seu nível de hidratação? | Inteiro, 1–8 |
-| Dor localizada | Seleção múltipla entre as 39 regiões; “0 – Sem dor” é exclusiva; “Outro” exige descrição |
-| Grau da dor | Inteiro, 1–10 para cada região marcada |
+| How is your recovery? | Integer, 1–10 |
+| How many hours did you sleep last night? | Decimal number, 1–10, decimals allowed (e.g. 5.5) |
+| How good was your sleep? | Integer, 1–7 |
+| What is your stress level today? | Integer, 1–7 |
+| What is your muscle fatigue level? | Integer, 1–7 |
+| What is your hydration level? | Integer, 1–8 |
+| Localized pain | Multiple choice among the 39 regions; “0 – No pain” is exclusive; “Other” requires a description |
+| Pain grade | Integer, 1–10 for each selected region |
 
-A escala de horas de sono foi mantida como 1–10 porque é assim que aparece no documento fornecido, embora o valor seja armazenado como número de horas. Confirme essa regra com o formulário de referência antes de fechar a versão de produção.
+The sleep hours scale was kept as 1–10 because that is how it appears in the document provided, although the value is stored as a number of hours. Confirm this rule with the reference form before closing the production version.
 
-O catálogo contém 39 regiões transcritas do documento base, além das opções `NONE` (0 – Sem dor) e `OTHER` (Outro).
+The catalogue contains 39 regions transcribed from the base document, plus the `NONE` (0 – No pain) and `OTHER` (Other) options.
 
-A obrigatoriedade de todos os campos e a seleção de pelo menos uma opção em dor foram adotadas como premissas iniciais para permitir um envio completo; o documento de referência não detalha a obrigatoriedade campo a campo. Confirme essas regras com o formulário original antes de produção.
+Making every field required, and requiring at least one pain option, were adopted as initial assumptions so that every submission is complete; the reference document does not specify which fields are required. Confirm these rules with the original form before production.
 
-## 6. Banco de dados
+## 6. Database
 
-### 6.1 Como o schema é criado
+### 6.1 How the schema is created
 
-O schema não é criado à mão: ele fica em arquivos SQL versionados em `database/migrations/` e é aplicado com:
+The schema is not created by hand: it lives in versioned SQL files in `database/migrations/` and is applied with:
 
 ```bash
 npm run db:migrate
 ```
 
-| Migração | O que cria |
+| Migration | What it creates |
 |---|---|
-| `001_initial_schema.sql` | As 5 tabelas do ClubForms, chaves estrangeiras, índices, regras de validação e o trigger de "Sem dor" exclusiva |
-| `002_atleta_nome_unico.sql` | Índice que impede dois atletas **ativos** com o mesmo nome. Se a base já tiver nomes repetidos, a migração para e lista quais são |
+| `001_initial_schema.sql` | The 5 ClubForms tables, foreign keys, indexes, validation rules and the trigger that makes "No pain" exclusive |
+| `002_atleta_nome_unico.sql` | Index that prevents two **active** athletes with the same name. If the database already has repeated names, the migration stops and lists them |
 
-O script `scripts/migrate.js` registra cada arquivo aplicado na tabela `schema_migrations`. Ao rodar de novo, só os arquivos novos são aplicados. Todas as migrações pendentes rodam em **uma única transação**: se uma falhar, nenhuma é aplicada.
+The `scripts/migrate.js` script records each applied file in the `schema_migrations` table. When run again, only new files are applied. All pending migrations run in **a single transaction**: if one fails, none is applied.
 
-O catálogo de regiões e os atletas fictícios **não** fazem parte do schema; são dados carregados por `npm run db:seed` / `npm run db:seed:demo` (seção 3.7).
+The region catalogue and the fictional athletes are **not** part of the schema; they are data loaded by `npm run db:seed` / `npm run db:seed:demo` (section 3.7).
 
-### 6.2 Tabelas
+### 6.2 Tables
 
 ```mermaid
 erDiagram
-    atleta ||--o{ resposta_questionario : "envia"
-    resposta_questionario ||--|{ resposta_pergunta : "tem 6 respostas"
-    resposta_questionario ||--|{ resposta_dor : "tem 1 ou mais regiões"
-    regiao_corporal ||--o{ resposta_dor : "é marcada em"
+    atleta ||--o{ resposta_questionario : "submits"
+    resposta_questionario ||--|{ resposta_pergunta : "has 6 answers"
+    resposta_questionario ||--|{ resposta_dor : "has 1 or more regions"
+    regiao_corporal ||--o{ resposta_dor : "is marked in"
 ```
 
-**`atleta`**: cadastro dos jogadores, usado no campo de seleção do formulário e como referência do `Patient` no FHIR.
+**`atleta`** (athlete): the players, used in the form's selection field and as the reference for the FHIR `Patient`.
 
-| Coluna | Tipo | Observação |
+| Column | Type | Notes |
 |---|---|---|
-| `id` | UUID | Chave primária, gerada pelo banco |
-| `nome` | VARCHAR(120) | Obrigatório, não pode ser vazio; único entre atletas ativos (maiúsculas e espaços nas pontas ignorados) |
-| `ativo` | BOOLEAN | Padrão `TRUE`; só atletas ativos aparecem no formulário |
-| `created_at` | TIMESTAMPTZ | Data de cadastro |
+| `id` | UUID | Primary key, generated by the database |
+| `nome` | VARCHAR(120) | Name. Required, cannot be empty; unique among active athletes (case and leading/trailing spaces ignored) |
+| `ativo` | BOOLEAN | Active. Defaults to `TRUE`; only active athletes appear on the form |
+| `created_at` | TIMESTAMPTZ | Registration date |
 
-**`regiao_corporal`**: catálogo das 39 regiões do clube e das opções especiais.
+**`regiao_corporal`** (body region): catalogue of the club's 39 regions and the special options.
 
-| Coluna | Tipo | Observação |
+| Column | Type | Notes |
 |---|---|---|
-| `codigo` | VARCHAR(10) | Chave primária: `1`–`22`, `A`–`R` (sem `K`), `NONE` (0 – Sem dor), `OTHER` (Outro) |
-| `nome` | VARCHAR(120) | Nome exibido |
-| `tipo` | VARCHAR(20) | `regiao`, `sem_dor` ou `outro` |
-| `ativa` | BOOLEAN | Reservado; hoje o formulário usa a lista de `backend/src/config/pain-regions.js` |
+| `codigo` | VARCHAR(10) | Primary key: `1`–`22`, `A`–`R` (no `K`), `NONE` (0 – No pain), `OTHER` (Other) |
+| `nome` | VARCHAR(120) | Display name |
+| `tipo` | VARCHAR(20) | `regiao` (region), `sem_dor` (no pain) or `outro` (other) |
+| `ativa` | BOOLEAN | Reserved; today the form uses the list in `backend/src/config/pain-regions.js` |
 
-**`resposta_questionario`**: um registro por envio do formulário. O mesmo atleta pode ter vários.
+**`resposta_questionario`** (submission): one record per form submission. The same athlete can have many.
 
-| Coluna | Tipo | Observação |
+| Column | Type | Notes |
 |---|---|---|
-| `id` | UUID | Chave primária; também é o id do `QuestionnaireResponse` no FHIR |
-| `atleta_id` | UUID | Referência a `atleta` |
-| `questionnaire_version` | VARCHAR(20) | Versão do formulário usada no envio (hoje `1.0.0`) |
-| `submitted_at` | TIMESTAMPTZ | Horário oficial do envio, gerado pelo banco |
-| `deleted_at` | TIMESTAMPTZ | Preenchido na exclusão lógica; `NULL` = resposta ativa |
+| `id` | UUID | Primary key; also the id of the `QuestionnaireResponse` in FHIR |
+| `atleta_id` | UUID | Reference to `atleta` |
+| `questionnaire_version` | VARCHAR(20) | Form version used in the submission (currently `1.0.0`) |
+| `submitted_at` | TIMESTAMPTZ | Official submission time, generated by the database |
+| `deleted_at` | TIMESTAMPTZ | Filled in by the soft delete; `NULL` = active response |
 
-**`resposta_pergunta`**: as 6 respostas de bem-estar de cada envio.
+**`resposta_pergunta`** (answer): the 6 wellness answers of each submission.
 
-| Coluna | Tipo | Observação |
+| Column | Type | Notes |
 |---|---|---|
-| `id` | BIGINT | Chave primária automática |
-| `resposta_id` | UUID | Referência a `resposta_questionario` |
-| `question_code` | VARCHAR(100) | `recovery`, `sleep_hours`, `sleep_quality`, `stress`, `muscular_fatigue` ou `hydration` |
-| `answer_value` | JSONB | Valor numérico respondido (ex.: `8`, `7.5`) |
+| `id` | BIGINT | Auto-generated primary key |
+| `resposta_id` | UUID | Reference to `resposta_questionario` |
+| `question_code` | VARCHAR(100) | `recovery`, `sleep_hours`, `sleep_quality`, `stress`, `muscular_fatigue` or `hydration` |
+| `answer_value` | JSONB | Numeric value answered (e.g. `8`, `7.5`) |
 
-Cada pergunta aparece uma única vez por envio (`UNIQUE (resposta_id, question_code)`).
+Each question appears only once per submission (`UNIQUE (resposta_id, question_code)`).
 
-**`resposta_dor`**: uma linha por região marcada no envio.
+**`resposta_dor`** (pain report): one row per region selected in the submission.
 
-| Coluna | Tipo | Observação |
+| Column | Type | Notes |
 |---|---|---|
-| `id` | BIGINT | Chave primária automática |
-| `resposta_id` | UUID | Referência a `resposta_questionario` |
-| `regiao_codigo` | VARCHAR(10) | Referência a `regiao_corporal` |
-| `intensidade` | SMALLINT | Grau de 1 a 10; vazio quando a opção é `NONE` |
-| `descricao_outro` | TEXT | Obrigatória quando a opção é `OTHER`; vazia nos outros casos |
+| `id` | BIGINT | Auto-generated primary key |
+| `resposta_id` | UUID | Reference to `resposta_questionario` |
+| `regiao_codigo` | VARCHAR(10) | Reference to `regiao_corporal` |
+| `intensidade` | SMALLINT | Grade from 1 to 10; empty when the option is `NONE` |
+| `descricao_outro` | TEXT | Required when the option is `OTHER`; empty otherwise |
 
-Cada região aparece uma única vez por envio (`UNIQUE (resposta_id, regiao_codigo)`).
+Each region appears only once per submission (`UNIQUE (resposta_id, regiao_codigo)`).
 
-**`schema_migrations`**: controle interno das migrações aplicadas (`filename`, `applied_at`). Não editar à mão.
+**`schema_migrations`**: internal record of applied migrations (`filename`, `applied_at`). Do not edit by hand.
 
-### 6.3 Regras garantidas pelo banco
+### 6.3 Rules enforced by the database
 
-Mesmo que a aplicação tenha um bug, o banco recusa:
+Even if the application has a bug, the database rejects:
 
-- **"Sem dor" junto com outra região** no mesmo envio (trigger `trg_validar_exclusividade_sem_dor`, verificado no `COMMIT`; o envio inteiro é desfeito).
-- **Grau fora de 1–10**, grau em "Sem dor", ou "Outro" sem descrição (`CHECK resposta_dor_intensidade_valida`).
-- **Região que não existe no catálogo** (chave estrangeira para `regiao_corporal`).
-- **Apagar fisicamente** um envio que tem respostas, um atleta que tem envios ou uma região já usada (`ON DELETE RESTRICT`).
-- **Dois atletas ativos com o mesmo nome** (índice `atleta_nome_ativo_unico`).
+- **"No pain" together with another region** in the same submission (trigger `trg_validar_exclusividade_sem_dor`, checked at `COMMIT`; the whole submission is rolled back).
+- **A grade outside 1–10**, a grade on "No pain", or "Other" without a description (`CHECK resposta_dor_intensidade_valida`).
+- **A region that is not in the catalogue** (foreign key to `regiao_corporal`).
+- **Physically deleting** a submission that has answers, an athlete who has submissions, or a region already in use (`ON DELETE RESTRICT`).
+- **Two active athletes with the same name** (index `atleta_nome_ativo_unico`).
 
-O que **não** é garantido pelo banco, só pela aplicação:
+What is **not** enforced by the database, only by the application:
 
-- Que cada envio tenha as 6 perguntas e pelo menos uma linha de dor (validado em `backend/src/validators/submission.validator.js`).
-- Que os valores de `answer_value` estejam dentro das escalas.
-- Que respostas não sejam editadas: não existe rota de edição, mas o banco aceita `UPDATE` feito direto via SQL.
+- That each submission has the 6 questions and at least one pain row (validated in `backend/src/validators/submission.validator.js`).
+- That the `answer_value` values are within the scales.
+- That responses are not edited: there is no edit route, but the database accepts an `UPDATE` run directly in SQL.
 
-### 6.4 Consultar o schema
+### 6.4 Inspecting the schema
 
 ```bash
 docker compose exec db psql -U clubforms -d clubforms
 ```
 
-Dentro do psql:
+Inside psql:
 
 ```text
-\dt                       -- lista as tabelas
-\d resposta_dor           -- colunas, chaves, índices, regras e triggers de uma tabela
-SELECT * FROM schema_migrations;   -- migrações já aplicadas
-\q                        -- sai
+\dt                       -- lists the tables
+\d resposta_dor           -- columns, keys, indexes, rules and triggers of a table
+SELECT * FROM schema_migrations;   -- migrations already applied
+\q                        -- quits
 ```
 
-### 6.5 Criar uma migração nova
+### 6.5 Creating a new migration
 
-1. Crie um arquivo em `database/migrations/` com o **próximo número** e uma descrição curta, por exemplo `003_adiciona_posicao_atleta.sql`. Os arquivos são aplicados em ordem alfabética, por isso o número com 3 dígitos.
-2. Escreva o SQL. Prefira comandos que não quebram se rodarem duas vezes (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`).
-3. Rode `npm run db:migrate` e confira com `\d <tabela>`.
-4. Faça commit do arquivo junto com o código que depende dele. Quem atualizar o projeto roda `npm run db:migrate` (seção 3.2).
+1. Create a file in `database/migrations/` with the **next number** and a short description, for example `003_add_athlete_position.sql`. Files are applied in alphabetical order, hence the 3-digit number.
+2. Write the SQL. Prefer commands that do not break if run twice (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`).
+3. Run `npm run db:migrate` and check with `\d <table>`.
+4. Commit the file together with the code that depends on it. Whoever updates the project runs `npm run db:migrate` (section 3.2).
 
-**Nunca edite uma migração que já foi aplicada** (em qualquer máquina da equipe): o script não a roda de novo, e os bancos ficariam diferentes. Para corrigir algo, crie uma migração nova.
+**Never edit a migration that has already been applied** (on any team member's machine): the script will not run it again, and the databases would end up different. To fix something, create a new migration.
 
-### 6.6 Questionário e exclusão lógica
+### 6.6 Questionnaire and soft delete
 
-O cadastro do formulário fica versionado no código (`backend/src/config/questionnaire.js`) e a definição FHIR é gerada em `backend/src/services/fhir/questionnaire.resource.js`. Para uma única definição estática, não foi criada tabela editável de questionários.
+The form definition is versioned in the code (`backend/src/config/questionnaire.js`), and the FHIR definition is generated in `backend/src/services/fhir/questionnaire.resource.js`. Since there is a single static definition, no editable questionnaire table was created.
 
-A exclusão atualiza `resposta_questionario.deleted_at`. A listagem, o detalhe e a exportação FHIR consultam apenas respostas com `deleted_at IS NULL`. As linhas de `resposta_pergunta` e `resposta_dor` continuam no banco. Não foi implementada restauração na interface.
+Deleting a response updates `resposta_questionario.deleted_at`. The list, the details page and the FHIR export only read responses with `deleted_at IS NULL`. The `resposta_pergunta` and `resposta_dor` rows stay in the database. Restoring a response from the interface was not implemented.
 
 ## 7. FHIR R4
 
-O endpoint gera JSON FHIR R4 em um `Bundle` do tipo `collection`, incluindo:
+The endpoint generates FHIR R4 JSON in a `Bundle` of type `collection`, including:
 
-- `Patient` com identificador pseudonimizado derivado do UUID do atleta (o nome do atleta não é incluído no recurso Patient exportado);
-- `Questionnaire` com as perguntas e opções, as escalas de cada pergunta (extensões `minValue`/`maxValue`) e as regras da dor (`enableWhen`: grau obrigatório fora de “Sem dor”, descrição obrigatória só em “Outro”);
-- `QuestionnaireResponse` com as respostas do envio, tendo o atleta como `author` e `source` (autorrelato);
-- `Observation` para recuperação, sono, qualidade do sono, estresse, fadiga, hidratação e cada região dolorosa, todas com `valueQuantity` em UCUM (`h` ou `{score}`) e o atleta como `performer`. “Sem dor” gera grau 0 sem `bodySite`;
-- `CodeSystem` locais para indicadores e regiões corporais. O código de cada indicador é o mesmo na pergunta (`Questionnaire.item.code`) e na `Observation` gerada a partir dela, como na extração do SDC; a escala fica documentada em `concept.definition`.
+- `Patient` with a pseudonymized identifier derived from the athlete's UUID (the athlete's name is not included in the exported Patient resource);
+- `Questionnaire` with the questions and options, the scale of each question (`minValue`/`maxValue` extensions) and the pain rules (`enableWhen`: grade required unless “No pain”, description required only for “Other”);
+- `QuestionnaireResponse` with the answers of the submission, with the athlete as `author` and `source` (self-report);
+- `Observation` for recovery, sleep, sleep quality, stress, fatigue, hydration and each painful region, all with `valueQuantity` in UCUM (`h` or `{score}`) and the athlete as `performer`. “No pain” produces grade 0 with no `bodySite`;
+- local `CodeSystem`s for the indicators and the body regions. Each indicator's code is the same in the question (`Questionnaire.item.code`) and in the `Observation` generated from it, as in SDC extraction; the scale is documented in `concept.definition`.
 
-Para o grau da dor é usado o código LOINC `72514-3` (no item `pain-intensity` e nas Observations de dor), conforme o documento base. As regiões corporais usam códigos locais do clube; o mapeamento para SNOMED CT permanece pendente de validação semântica.
+The pain grade uses the LOINC code `72514-3` (in the `pain-intensity` item and in the pain Observations), as in the base document. Body regions use the club's local codes; mapping them to SNOMED CT is still pending semantic validation.
 
-Os ids do `Bundle` e das `Observation` são determinísticos (UUID v5 derivado do id da resposta): exportar a mesma resposta mais de uma vez gera os mesmos ids, e só o `Bundle.timestamp` muda. O id de cada `CodeSystem` é o final da sua URL canônica, de modo que o `fullUrl` termina em `/CodeSystem/<id>`.
+The ids of the `Bundle` and of the `Observation`s are deterministic (UUID v5 derived from the response id): exporting the same response more than once produces the same ids, and only `Bundle.timestamp` changes. The id of each `CodeSystem` is the last part of its canonical URL, so the `fullUrl` ends in `/CodeSystem/<id>`.
 
-Esta aplicação implementa uma **camada de exportação**; não é um servidor FHIR completo. A estrutura gerada ainda precisa ser validada com o validador oficial HL7 FHIR R4 antes de ser apresentada como formalmente validada.
+This application implements an **export layer**; it is not a complete FHIR server. The generated structure still needs to be checked with the official HL7 FHIR R4 validator before it can be presented as formally validated.
 
-## 8. Histórico do atleta e análise de dor (Python + Pandas)
+## 8. Athlete history and pain analysis (Python + Pandas)
 
-A página **Histórico do atleta** (`/admin/atletas/:id`) mostra as respostas das últimas 4 semanas de um jogador. Ela abre pelo nome do jogador ou pelo botão "Histórico" no Painel do staff, e pelo botão "Ver histórico do atleta" no detalhe de uma resposta. Ela tem:
+The **Athlete history** page (`/admin/atletas/:id`) shows a player's answers from the last 4 weeks. It opens from the player's name or the "History" button in the staff panel, and from the "View athlete history" button on a response's details page. It contains:
 
-- **Alertas de dor** dos últimos 14 dias, calculados pela análise em Python (seção 8.2);
-- **Respostas ao longo do tempo**: um gráfico por pergunta, cada um na sua escala;
-- **Dor ao longo do tempo**: mapa de calor com o grau de cada região em cada dia respondido;
-- **Recuperação semanal**: média por semana, com destaque para a semana bem abaixo do normal do atleta.
+- **Pain alerts** from the last 14 days, calculated by the Python analysis (section 8.2);
+- **Answers over time**: one chart per question, each on its own scale;
+- **Pain over time**: a heat map with the grade of each region on each answered day;
+- **Weekly recovery**: the average per week, highlighting a week well below the athlete's usual level.
 
-Os gráficos são montados pelo Node direto das respostas (`backend/src/services/athlete-history.service.js`) e desenhados em SVG, sem bibliotecas externas. Os alertas e as semanas em destaque vêm do componente de ciência de dados: ao abrir a página, o servidor executa `analytics/historico.py` (`backend/src/services/analytics.service.js`), que lê o banco com Pandas e devolve um JSON.
+The charts are built by Node directly from the responses (`backend/src/services/athlete-history.service.js`) and drawn as SVG, with no external libraries. The alerts and the highlighted weeks come from the data science component: when the page opens, the server runs `analytics/historico.py` (`backend/src/services/analytics.service.js`), which reads the database with Pandas and returns JSON.
 
-### 8.1 Preparar o Python (uma vez)
+### 8.1 Setting up Python (once)
 
-Na raiz do projeto:
+In the project root:
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate          # no Windows: .venv\Scripts\activate
+source .venv/bin/activate          # on Windows: .venv\Scripts\activate
 pip install -r analytics/requirements.txt
 ```
 
-O ambiente virtual evita o erro `externally-managed-environment` do Python instalado pelo Homebrew. O servidor encontra o `.venv` sozinho, sem precisar ativá-lo; para usar outro Python, defina `PYTHON_BIN` no `.env`. Se o Python ou as dependências faltarem, a página abre normalmente, com os gráficos, e mostra um aviso no lugar dos alertas.
+The virtual environment avoids the `externally-managed-environment` error of the Python installed by Homebrew. The server finds `.venv` on its own, without activating it; to use another Python, set `PYTHON_BIN` in `.env`. If Python or the dependencies are missing, the page still opens with the charts and shows a notice in place of the alerts.
 
-### 8.2 Regras de dor
+### 8.2 Pain rules
 
-As regras contam respostas (dias em que o atleta respondeu), não dias do calendário. Se o atleta respondeu mais de uma vez no mesmo dia, vale o último envio.
+The rules count responses (days on which the athlete answered), not calendar days. If the athlete answered more than once on the same day, the last submission counts.
 
-| Regra | Dispara quando |
+| Rule | Fires when |
 |---|---|
-| Recorrência | a região aparece em 3 ou mais das últimas 7 respostas |
-| Persistência | a região aparece em 5 respostas seguidas |
-| Piora | o grau da região sobe em 3 respostas seguidas (ex.: 3 → 4 → 6) |
-| Intensidade | grau 7 ou mais em qualquer resposta |
-| Espalhamento | 2 ou mais regiões novas dentro de 3 respostas seguidas; nova é a região que não apareceu nos 14 dias anteriores |
+| Recurrence | the region appears in 3 or more of the last 7 responses |
+| Persistence | the region appears in 5 responses in a row |
+| Worsening | the region's grade rises over 3 responses in a row (e.g. 3 → 4 → 6) |
+| Intensity | grade 7 or more in any response |
+| Spread | 2 or more new regions within 3 responses in a row; a region is new if it did not appear in the previous 14 days |
 
-Um alerta aparece se a regra valeu em algum dia dos últimos 14 dias. "Sem dor" conta como resposta sem nenhuma região. "Outro" é texto livre e só entra na regra de intensidade. Os limites ficam em `Parametros`, no arquivo `analytics/sinais.py`.
+An alert appears if the rule held on some day in the last 14 days. "No pain" counts as a response with no region. "Other" is free text and only counts for the intensity rule. The thresholds are in `Parametros`, in `analytics/sinais.py`.
 
-Na recuperação semanal, a semana fica em destaque quando a média fica 1,5 desvio abaixo do normal do atleta (média das respostas anteriores, com desvio mínimo de 1 ponto e pelo menos 5 respostas).
+For weekly recovery, a week is highlighted when its average is 1.5 standard deviations below the athlete's usual level (the average of earlier responses, with a minimum deviation of 1 point and at least 5 responses).
 
-Para conferir a análise de um atleta sem abrir a página: `python3 analytics/historico.py --atleta <id>` (com o `.venv` ativado).
+To check an athlete's analysis without opening the page: `python3 analytics/historico.py --atleta <id>` (with `.venv` activated).
 
-### 8.3 Demonstração
+### 8.3 Demonstration
 
-`npm run db:seed:history` cria respostas das últimas 4 semanas (até ontem, sem domingos) para os atletas de demonstração, com um cenário para cada regra:
+`npm run db:seed:history` creates responses for the last 4 weeks (up to yesterday, no Sundays) for the demo athletes, with one scenario per rule:
 
-| Atleta | Cenário | Alertas esperados |
+| Athlete | Scenario | Expected alerts |
 |---|---|---|
-| Demo Athlete 01 | Panturrilha direita em 5 respostas seguidas e piorando; recuperação em queda | Persistência, piora, recorrência e semana em destaque |
-| Demo Athlete 02 | Lombar que vai e volta; grau 8 no adutor esquerdo | Recorrência e intensidade |
-| Demo Athlete 03 | Duas regiões novas em respostas seguidas | Espalhamento |
-| Demo Athlete 04 | Dores leves e isoladas | Nenhum |
-| Demo Athlete 05 | Sem dor | Nenhum |
+| Demo Athlete 01 | Right calf in 5 responses in a row and getting worse; recovery dropping | Persistence, worsening, recurrence and highlighted week |
+| Demo Athlete 02 | Lower back that comes and goes; grade 8 on the left adductor | Recurrence and intensity |
+| Demo Athlete 03 | Two new regions in consecutive responses | Spread |
+| Demo Athlete 04 | Mild, isolated pains | None |
+| Demo Athlete 05 | No pain | None |
 
-Para mostrar o fluxo ao vivo, envie o formulário de hoje para "Demo Athlete 05" marcando uma região com grau 7 ou mais e abra o histórico dele: aparece um alerta de intensidade com a data de hoje.
+To show the flow live, submit today's form for "Demo Athlete 05" with one region at grade 7 or more, then open his history: an intensity alert appears with today's date.
 
-Rodar o comando de novo substitui só as respostas criadas por ele; as enviadas pelo formulário continuam no banco. O script não roda com `NODE_ENV=production`.
+Running the command again replaces only the responses it created; the ones submitted through the form stay in the database. The script does not run with `NODE_ENV=production`.
 
-### 8.4 Testes e limitações
+### 8.4 Tests and limitations
 
 ```bash
-npm run test:analytics     # regras em Python (unittest)
-npm test                   # inclui os testes da página de histórico
+npm run test:analytics     # Python rules (unittest)
+npm test                   # includes the history page tests
 ```
 
-Os testes cobrem cada regra, inclusive os casos em que ela não deve disparar, a recuperação semanal, a montagem dos gráficos e a página com e sem Python. Eles mostram que a análise faz o que foi definido, mas não medem se os alertas acertam clinicamente, porque os dados do projeto são fictícios. Validar as regras com dados reais de atletas, ou com uma base pública como o PMData, fica como trabalho futuro.
+The tests cover each rule, including the cases where it must not fire, the weekly recovery, how the charts are built, and the page with and without Python. They show that the analysis does what was defined, but they do not measure whether the alerts are clinically right, because the project data is fictional. Validating the rules with real athlete data, or with a public dataset such as PMData, is future work.
 
-A página mostra dados de saúde (dados pessoais sensíveis pela LGPD) e, como o resto do painel, ainda não tem login.
+The page shows health data (sensitive personal data under the LGPD) and, like the rest of the panel, does not have a login yet.
 
-## 9. Rotas
+## 9. Routes
 
-| Método | Rota | Finalidade |
+| Method | Route | Purpose |
 |---|---|---|
-| GET | `/` | Página inicial / formulário |
-| POST | `/responses` | Validar e armazenar envio |
-| GET | `/admin` | Lista de respostas ativas |
-| GET | `/admin/responses/:id` | Detalhes somente leitura |
-| GET | `/admin/atletas/:id` | Histórico do atleta com gráficos e alertas |
-| POST | `/admin/responses/:id/delete` | Exclusão lógica |
-| GET | `/api/fhir/questionnaire` | Definição FHIR do questionário |
-| GET | `/api/fhir/export/:id` | Bundle FHIR R4 de uma resposta |
+| GET | `/` | Home page / form |
+| POST | `/responses` | Validate and store a submission |
+| GET | `/admin` | List of active responses |
+| GET | `/admin/responses/:id` | Read-only details |
+| GET | `/admin/atletas/:id` | Athlete history with charts and alerts |
+| POST | `/admin/responses/:id/delete` | Soft delete |
+| GET | `/api/fhir/questionnaire` | FHIR definition of the questionnaire |
+| GET | `/api/fhir/export/:id` | FHIR R4 Bundle for one response |
 
-## 10. Estrutura de pastas
+## 10. Folder structure
 
 ```text
 clubforms/
-├── analytics/                  # Análise de dor (Python + Pandas)
-│   ├── historico.py            # Chamado pelo servidor: devolve os alertas de um atleta em JSON
-│   ├── sinais.py               # As cinco regras de dor
-│   ├── recuperacao.py          # Recuperação semanal
-│   ├── dados.py                # Consultas ao PostgreSQL
-│   └── tests/                  # Testes da análise (unittest)
+├── analytics/                  # Pain analysis (Python + Pandas)
+│   ├── historico.py            # Called by the server: returns an athlete's alerts as JSON
+│   ├── sinais.py               # The five pain rules
+│   ├── recuperacao.py          # Weekly recovery
+│   ├── dados.py                # PostgreSQL queries
+│   └── tests/                  # Analysis tests (unittest)
 ├── backend/
 │   └── src/
-│       ├── config/             # Banco, perguntas e catálogo de dor
-│       ├── controllers/        # Controladores HTTP
-│       ├── middlewares/        # Erros e 404
-│       ├── repositories/       # Consultas e persistência PostgreSQL
-│       ├── routes/             # Rotas web e FHIR
-│       ├── services/           # Regras de negócio e exportação FHIR
-│       ├── validators/         # Validação de submissão
-│       ├── views/               # Templates EJS
-│       └── public/              # CSS e JavaScript do navegador
+│       ├── config/             # Database, questions and pain catalogue
+│       ├── controllers/        # HTTP controllers
+│       ├── middlewares/        # Errors and 404
+│       ├── repositories/       # PostgreSQL queries and persistence
+│       ├── routes/             # Web and FHIR routes
+│       ├── services/           # Business rules and FHIR export
+│       ├── validators/         # Submission validation
+│       ├── views/              # EJS templates
+│       └── public/             # Browser CSS and JavaScript
 ├── database/
-│   ├── migrations/             # Estrutura do banco
-│   └── seeds/                  # Catálogo e atletas fictícios
-├── scripts/                    # Migração, seeds e histórico de demonstração
-├── tests/                      # Testes automatizados iniciais
+│   ├── migrations/             # Database structure
+│   └── seeds/                  # Catalogue and fictional athletes
+├── scripts/                    # Migrations, seeds and demo history
+├── tests/                      # Automated tests
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
 ```
 
-## 11. Testes disponíveis
+## 11. Available tests
 
 ```bash
 npm test
 ```
 
-Os testes iniciais verificam regras da submissão (escalas, seleção exclusiva de “Sem dor”, intensidade por região e “Outro”) e a estrutura do Bundle exportado (códigos, escalas, regras da dor, autoria e estabilidade dos ids). Eles não substituem testes de integração com PostgreSQL nem a validação oficial FHIR.
+The tests check the submission rules (scales, exclusive “No pain”, grade per region and “Other”) and the structure of the exported Bundle (codes, scales, pain rules, authorship and stable ids). They do not replace integration tests with PostgreSQL or the official FHIR validation.
 
-Os testes da análise de dor são em Python e rodam à parte, com `npm run test:analytics` (seção 8.4).
+The pain analysis tests are in Python and run separately, with `npm run test:analytics` (section 8.4).
 
-`tests/submission.http.test.js` envia o formulário pelo parser real do Express (`application/x-www-form-urlencoded`), com a persistência substituída por um mock, e não precisa de banco. Ele cobre o envio com regiões de código numérico.
+`tests/submission.http.test.js` submits the form through the real Express parser (`application/x-www-form-urlencoded`), with persistence replaced by a mock, and does not need a database. It covers submissions with numeric region codes.
 
-O grau de cada região é enviado em um campo plano `painIntensity_<código>` (ex.: `painIntensity_7`, `painIntensity_A`, `painIntensity_OTHER`). Não use `painIntensities[<código>]`: com colchetes, o parser do Express transforma códigos numéricos em índices de array, e a intensidade se perde.
+The grade of each region is sent in a flat field `painIntensity_<code>` (e.g. `painIntensity_7`, `painIntensity_A`, `painIntensity_OTHER`). Do not use `painIntensities[<code>]`: with brackets, the Express parser turns numeric codes into array indexes, and the grade is lost.
 
-## 12. Fora desta primeira base / próximos passos
+## 12. Out of scope / next steps
 
-- Autenticação e autorização por perfil; hoje o painel é público para quem alcançar a rota.
-- Cadastro administrativo dos atletas; por enquanto os atletas são inseridos via banco/seed.
-- Política formal de retenção e eliminação definitiva dos dados.
-- Validação do Bundle com o validador HL7 e testes de interoperabilidade.
-- Testes de integração end-to-end com PostgreSQL.
-- Ingestão de dados de colete GPS (IoT). A análise de dor usa apenas as respostas do formulário.
-- Validação das regras de dor com dados reais.
-- Layout mobile dedicado.
-- Logs de auditoria e proteção CSRF para operações de escrita.
+- Authentication and role-based authorization; today the panel is open to anyone who reaches the route.
+- An admin screen for registering athletes; for now, athletes are added through the database or the seed.
+- A formal policy for data retention and permanent deletion.
+- Validating the Bundle with the HL7 validator, and interoperability tests.
+- End-to-end integration tests with PostgreSQL.
+- Ingesting GPS vest data (IoT). The pain analysis uses only the form responses.
+- Validating the pain rules with real data.
+- A dedicated mobile layout.
+- Audit logs and CSRF protection for write operations.
 
-O documento original do projeto menciona wearable/IoT como requisito/riscos. Esta base não implementa ingestão de colete GPS, conforme o recorte inicial definido para construir primeiro os quatro fluxos do MVP. Vale alinhar a priorização com o professor para não comprometer os critérios de avaliação.
+The original project document lists wearables/IoT as a requirement and a risk. This base does not ingest GPS vest data, following the initial scope of building the four MVP flows first. It is worth agreeing on this priority with the professor so the grading criteria are not affected.
